@@ -5,39 +5,106 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hero</title>
 <style>
-  @font-face { font-family: "Bebas Neue"; src: url("assets/68230af2b57c80ca6ba94666_BebasNeue-Regular.ttf"); }
   @font-face { font-family: "Raleway"; src: url("assets/682321da671eed5da1c4642d_Raleway-Regular.woff2"); }
   * { margin: 0; box-sizing: border-box; }
   body { background: #000; color: #fff; font-family: "Raleway", sans-serif; }
+  /* light film grain over the whole page */
+  /* oversized (inset -50%) so jumping it around never shows an edge; steps() gives a film-like flicker, not a slide */
+  body::after { content: ""; position: fixed; inset: -50%; z-index: 9999; pointer-events: none; opacity: .16;
+    animation: grain .6s steps(1) infinite; will-change: transform;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  @keyframes grain {
+    0%   { transform: translate(0, 0); }
+    17%  { transform: translate(-7%, 4%); }
+    33%  { transform: translate(5%, -8%); }
+    50%  { transform: translate(-3%, 9%); }
+    67%  { transform: translate(8%, 2%); }
+    83%  { transform: translate(-6%, -5%); }
+  }
+  @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
   .hero { position: relative; height: 100vh; overflow: hidden; }
   .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   /* darken edges so text reads over the busy photo */
-  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
-  .hero-content { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center;
-    text-align: center; pointer-events: none; will-change: transform; }
-  .hero h1 { font-family: "Bebas Neue", sans-serif; font-weight: 400; font-size: clamp(3rem, 10vw, 9rem);
-    line-height: .9; letter-spacing: .02em; text-shadow: 0 4px 40px rgba(0,0,0,.6); }
-  .hero p { margin-top: 1rem; font-size: clamp(1rem, 1.6vw, 1.25rem); opacity: .85; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; /* over the tree too */
+    background:
+      /* dark floor: the hill and tree roots sink into it, blending the layers at the bottom */
+      /* dark top band behind the logo, fading out just below it */
+      linear-gradient(to bottom, rgba(0,0,0,.6) 0%, rgba(0,0,0,.4) 14%, rgba(0,0,0,.15) 28%, transparent 40%),
+      /* dark top corners */
+      radial-gradient(ellipse 45% 55% at 0 0, rgba(0,0,0,.8) 0%, rgba(0,0,0,.45) 40%, transparent 100%),
+      radial-gradient(ellipse 45% 55% at 100% 0, rgba(0,0,0,.8) 0%, rgba(0,0,0,.45) 40%, transparent 100%),
+      linear-gradient(to top, rgba(0,0,0,.15) 0%, rgba(0,0,0,.05) 10%, transparent 20%), /* barely there, over the tree */
+      radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
+  /* full viewport width, pinned to the bottom; any extra height spills off the top and is clipped by .hero */
+  /* middle layer: mossy hill in the bottom-left, between the photo and the tree; right end fades so its cut edge never shows */
+  .hero-hill { position: absolute; left: 0; bottom: 0; width: 50%; height: auto; display: block;
+    z-index: 1; pointer-events: none; will-change: transform;
+    filter: blur(1.2px) brightness(0.95) saturate(0.95); /* set back in depth: slightly soft */
+    /* eased fade (not linear) so the hill thins out gradually; the dark floor gradient hides the rest */
+    --hill-fade: linear-gradient(to right, #000 55%, rgba(0,0,0,.85) 65%, rgba(0,0,0,.55) 75%,
+      rgba(0,0,0,.25) 87%, transparent 100%);
+    -webkit-mask-image: var(--hill-fade); mask-image: var(--hill-fade); }
+  /* strong dark floor between the hill and the tree: the hill sinks into it, the tree stays in front */
+  .hero-floor { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,.95) 0%, rgba(0,0,0,.75) 10%, rgba(0,0,0,.4) 22%,
+      rgba(0,0,0,.12) 34%, transparent 45%); }
+  .hero-plants { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 3000 / 1688;
+    z-index: 1; pointer-events: none; }
+  .hero-plants img { display: block; width: 100%; height: 100%; }
+  /* hummingbird in front of everything, including the headline; fades in once the model has loaded */
+  .hero .hero-bird { inset: auto; left: 0; top: 0; z-index: 3; /* above the headline */ pointer-events: none; opacity: 0; transition: opacity 1s;
+    will-change: transform; } /* glow filter is set from GLOW in bird.js (tune live with ?debug) */
+  .hero .hero-bird-dust { z-index: 3; pointer-events: none; } /* no filter: dust stays crisp */
+  .hero-content { position: absolute; inset: 0; z-index: 2; display: grid; place-content: start center; padding-top: 5vh;
+    text-align: center; pointer-events: none; } /* no will-change: a promoted layer rasterizes the SVG soft */
+  .hero h1 { line-height: 0; position: relative; isolation: isolate; }
+  /* black tint behind the logo: a soft dark pool that calms the busy photo so the white script reads */
+  .hero h1::before { content: ""; position: absolute; inset: -45% -18%; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(0,0,0,.78) 0%, rgba(0,0,0,.6) 40%, rgba(0,0,0,.28) 70%, transparent 100%); }
+  /* revealed by the hummingbird: only the stretch it has flown over shows (--rl/--rr set in bird.js), with soft edges
+     at the bird so the logo seems to appear under its wings */
+  .hero-logo { --rl: -1; --rr: -1; /* hidden: the span sits off the logo */
+    --reveal-mask: linear-gradient(to right, transparent calc(var(--rl) * 100% - 7%), #000 calc(var(--rl) * 100% + 3%),
+      #000 calc(var(--rr) * 100% - 3%), transparent calc(var(--rr) * 100% + 7%));
+    -webkit-mask-image: var(--reveal-mask); mask-image: var(--reveal-mask); }
+  .hero-logo { width: clamp(220px, 34vw, 520px); height: auto; display: block; }
+  /* shadow on a wrapper, so it follows the revealed part of the logo instead of being clipped by the mask */
+  .hero-logo-wrap { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6))
+      drop-shadow(0 6px 22px rgba(0,0,0,.65)) drop-shadow(0 0 48px rgba(0,0,0,.45)); }
 </style>
 </head>
 <body>
 
 <section class="hero" id="hero">
+  <img class="hero-hill" src="assets/6822eadef78094f516ad69d7_Group 427324394.avif" alt="">
+  <div class="hero-floor"></div>
+  <div class="hero-plants">
+    <img src="assets/6822ffc41bf1c271c2267c2b_2776ec8128afe3a8e3df53a6225b727b_plants bg removed 1.avif" alt="">
+    <canvas id="moss"></canvas>
+  </div>
+  <canvas class="hero-bird" id="bird"></canvas>
   <div class="hero-content" id="heroContent">
-    <h1>Your Headline</h1>
-    <p>Subheading goes here</p>
+    <h1><span class="hero-logo-wrap"><img class="hero-logo" src="assets/logo.svg" alt="Somewhere Nowhere — Lounge | Nightclub | Rooftop Pool"></span></h1>
   </div>
 </section>
 
 <script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
 </script>
 <script type="module">
 import * as THREE from "three";
+import { initMoss } from "./moss.js";
+import { initBird } from "./bird.js";
 
 const hero = document.getElementById("hero");
 const content = document.getElementById("heroContent");
+const plants = document.querySelector(".hero-plants");
+const hill = document.querySelector(".hero-hill");
+hero.style.opacity = 0; content.style.opacity = 0; // the landing reveal fades them in
+let focalPx = 1; // camera focal length in CSS px, used to move the plants exactly with the background
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -52,10 +119,23 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
 // The photo is flat (1800x1200), so map it onto a sphere segment, not a full 360 sphere.
 const PHI = THREE.MathUtils.degToRad(110);   // horizontal arc
 const THETA = PHI / 1.5;                      // vertical arc, keeps image aspect 3:2
-const YAW_MAX = THREE.MathUtils.degToRad(6);
-const PITCH_MAX = THREE.MathUtils.degToRad(4);
+const YAW_MAX = THREE.MathUtils.degToRad(4);
+const PITCH_MAX = THREE.MathUtils.degToRad(2.5);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DRIFT = reduceMotion ? 0 : 0.15; // slow idle sway so it feels alive without a cursor
+// How much each layer moves relative to the photo: bigger = nearer. Photo 1 < hill < tree.
+const HILL_DEPTH = 1.2;
+const TREE_DEPTH = 1.5;
 
-const tex = new THREE.TextureLoader().load("assets/image.png");
+// Landing reveal: the camera starts zoomed in and tilted up, then eases down into the room. The same tilt
+// pushes the hill and tree down by their depth, so they rise into place at different speeds.
+const INTRO = 2.8;                                  // seconds
+const INTRO_PITCH = THREE.MathUtils.degToRad(8);    // starting tilt up (fits the photo even when zoomed in)
+const INTRO_ZOOM = 0.25;                            // starting field of view is 25% narrower
+let introT0 = null;                                 // set when the photo has loaded, so it never plays over black
+let baseFov = 55;
+
+const tex = new THREE.TextureLoader().load("assets/image.png", () => { introT0 = clock.getElapsedTime(); });
 tex.colorSpace = THREE.SRGBColorSpace;
 tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 tex.wrapS = THREE.RepeatWrapping;
@@ -72,17 +152,76 @@ function resize() {
   const maxV = THETA - 2 * PITCH_MAX;
   const maxH = PHI - 2 * YAW_MAX;
   const vFromH = 2 * Math.atan(Math.tan(maxH / 2) / aspect);
-  camera.fov = THREE.MathUtils.radToDeg(Math.min(maxV, vFromH, THREE.MathUtils.degToRad(60)));
+  camera.fov = baseFov = THREE.MathUtils.radToDeg(Math.min(maxV, vFromH, THREE.MathUtils.degToRad(60)));
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
+
+  // Oversize the plants by the largest possible shift so their edges never come into view.
+  focalPx = (h / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const mx = focalPx * Math.tan(YAW_MAX * (1 + DRIFT)), my = focalPx * Math.tan(PITCH_MAX * (1 + DRIFT));
+  plants.style.width = `${w + 2 * mx * TREE_DEPTH}px`;
+  plants.style.left = `${-mx * TREE_DEPTH}px`;
+  plants.style.bottom = `${-my * TREE_DEPTH}px`;
+  // The hill gets the same overscan on its anchored sides, so shifting never opens a gap at the left or bottom.
+  hill.style.left = `${-mx * HILL_DEPTH}px`;
+  hill.style.bottom = `${-my * HILL_DEPTH}px`;
 }
 addEventListener("resize", resize);
 resize();
+const treeImg = plants.querySelector("img");
+const TOP_FADE = 0.22; // top share of the tree image that fades out; moss fades over the same band
+blendEdges(treeImg);
+initMoss({ hero, wrap: plants, img: treeImg, canvas: document.getElementById("moss"), reduceMotion, topFade: TOP_FADE });
+initBird({ hero, canvas: document.getElementById("bird"), reduceMotion, logo: document.querySelector(".hero-logo") });
+
+// Bake a blended copy of the tree once, and show it in place of the raw cut-out:
+// edges feathered inward, a soft shadow so it sits in the scene, and a tint toward the photo's night lighting.
+async function blendEdges(img) {
+  await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight, s = w / 1000, P = Math.round(40 * s);
+  const make = (cw, ch) => { const c = Object.assign(document.createElement("canvas"), { width: cw, height: ch }); return [c, c.getContext("2d")]; };
+
+  // Alpha with the side and bottom edges stretched outward, so blurring doesn't fade parts that run off-screen there.
+  // The top is left alone: it sits inside the viewport, so it should fade.
+  const [pad, pc] = make(w + 2 * P, h + 2 * P);
+  pc.drawImage(img, P, P);
+  pc.drawImage(img, 0, h - 1, w, 1, P, P + h, w, P);
+  pc.drawImage(img, 0, 0, 1, h, 0, P, P, h);
+  pc.drawImage(img, w - 1, 0, 1, h, P + w, P, P, h);
+  const [soft, sc] = make(w + 2 * P, h + 2 * P);
+  sc.filter = `blur(${5 * s}px)`; // no-op in browsers without canvas filters: edges just stay as they were
+  sc.drawImage(pad, 0, 0);
+
+  const [out, o] = make(w, h);
+  o.drawImage(img, 0, 0);
+  o.globalCompositeOperation = "destination-in";       // fade the edges inward
+  o.drawImage(soft, -P, -P);
+  // The image is shorter than the viewport, so its top is a flat cut mid-screen: fade it out.
+  const fade = o.createLinearGradient(0, 0, 0, h * TOP_FADE);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(1, "#000");
+  o.fillStyle = fade;
+  o.fillRect(0, 0, w, h);
+  o.globalCompositeOperation = "source-atop";          // slightly darker grade to match the photo
+  o.fillStyle = "rgba(12, 10, 20, 0.18)";
+  o.fillRect(0, 0, w, h);
+  // Soft shadow behind, cast by the faded tree so it fades at the top too (drawn off-canvas so only the shadow lands).
+  const [fin, f] = make(w, h);
+  f.shadowColor = "rgba(0, 0, 0, 0.6)";
+  f.shadowBlur = 30 * s;
+  f.shadowOffsetX = w * 2;
+  f.drawImage(out, -w * 2, 0);
+  f.shadowColor = "transparent";
+  f.drawImage(out, 0, 0);
+
+  fin.className = "tree";
+  img.before(fin);
+  img.style.display = "none";
+}
 
 // Cursor parallax: target from pointer, eased each frame.
 const target = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 hero.addEventListener("pointermove", (e) => {
   const r = hero.getBoundingClientRect();
   target.x = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -96,12 +235,27 @@ renderer.setAnimationLoop(() => {
   const k = reduceMotion ? 1 : 0.06;
   cur.x += (target.x - cur.x) * k;
   cur.y += (target.y - cur.y) * k;
-  const drift = reduceMotion ? 0 : 0.15; // slow idle sway so it feels alive without a cursor
+  // Landing progress: 0 = just arrived, 1 = settled. Ease-out so it glides in and settles softly.
+  const p = reduceMotion ? 1 : introT0 === null ? 0 : Math.min(1, (t - introT0) / INTRO);
+  const land = (1 - p) ** 4;
+  if (land > 0 || camera.fov !== baseFov) {
+    camera.fov = baseFov * (1 - INTRO_ZOOM * land);
+    camera.updateProjectionMatrix();
+  }
+  hero.style.opacity = Math.min(1, p * 3); // fade up from black
+  const q = Math.min(1, Math.max(0, (p - 0.35) / 0.65)), hq = 1 - (1 - q) ** 3; // headline follows a beat later
+  content.style.opacity = hq;
+
   camera.rotation.set(
-    -(cur.y + Math.sin(t * 0.3) * drift) * PITCH_MAX,
-    -(cur.x + Math.sin(t * 0.2) * drift) * YAW_MAX,
+    -(cur.y + Math.sin(t * 0.3) * DRIFT) * PITCH_MAX + land * INTRO_PITCH,
+    -(cur.x + Math.sin(t * 0.2) * DRIFT) * YAW_MAX,
     0, "YXZ");
-  content.style.transform = `translate3d(${cur.x * -18}px, ${cur.y * -12}px, 0)`;
+  // Shift the plants by the same screen distance the camera turn moves the photo's centre.
+  const sx = focalPx * Math.tan(camera.rotation.y), sy = focalPx * Math.tan(camera.rotation.x);
+  hill.style.transform = `translate3d(${sx * HILL_DEPTH}px, ${sy * HILL_DEPTH}px, 0)`;
+  plants.style.transform = `translate3d(${sx * TREE_DEPTH}px, ${sy * TREE_DEPTH}px, 0)`;
+  // Logo stays put (no parallax); only the landing rise moves it, snapped to device pixels so the SVG stays crisp.
+  content.style.transform = `translateY(${Math.round((1 - hq) * 28 * devicePixelRatio) / devicePixelRatio}px)`;
   renderer.render(scene, camera);
 });
 </script>
