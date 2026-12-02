@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hummingbird</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 14px system-ui, sans-serif; overflow: hidden; }
+  #ui { position: fixed; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 24px); }
+  button { padding: 8px 12px; border: 1px solid #555; border-radius: 6px; background: #222; color: #eee; cursor: pointer; }
+  button.on { background: #2a6; border-color: #2a6; }
+  #msg { position: fixed; bottom: 12px; left: 12px; opacity: .7; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui"></div>
+<div id="msg">Loading…</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(3, 5, 4); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+// The GLB requires Draco + meshopt decoders
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+const loader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+
+const ui = document.getElementById('ui'), msg = document.getElementById('msg');
+let mixer;
+
+loader.load('Hummingbird_v7.glb', (gltf) => {
+  const model = gltf.scene;
+  scene.add(model);
+
+  // Frame the model
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3()).length(), center = box.getCenter(new THREE.Vector3());
+  controls.target.copy(center);
+  camera.position.copy(center).add(new THREE.Vector3(0, size * 0.3, size * 1.2));
+
+  mixer = new THREE.AnimationMixer(model);
+  const actions = gltf.animations.map((clip) => {
+    const a = mixer.clipAction(clip);
+    // Clips not named "_Loop" (Takeoff, Landing) play once and hold the last pose
+    if (!/loop/i.test(clip.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    return a;
+  });
+
+  actions.forEach((action, i) => {
+    const b = document.createElement('button');
+    b.textContent = action.getClip().name || `Animation ${i + 1}`;
+    b.onclick = () => {
+      const playing = action.isRunning();
+      actions.forEach((a) => a.stop());
+      ui.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+      if (!playing) { action.reset().play(); b.classList.add('on'); }
+    };
+    ui.appendChild(b);
+  });
+
+  const stop = document.createElement('button');
+  stop.textContent = 'Stop all';
+  stop.onclick = () => { actions.forEach((a) => a.stop()); ui.querySelectorAll('button').forEach((x) => x.classList.remove('on')); };
+  if (actions.length) ui.appendChild(stop);
+
+  msg.textContent = actions.length ? `${actions.length} animation(s) found` : 'This GLB contains no animations.';
+}, undefined, (e) => { msg.textContent = 'Failed to load GLB (open via a local server, not file://): ' + e.message; });
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  mixer?.update(clock.getDelta());
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
