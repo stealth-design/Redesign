@@ -4,8 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hero</title>
+<!-- cursive: the original site's Adobe kit (filmotype-yale); Pinyon Script stands in if the kit refuses this domain -->
+<link rel="stylesheet" href="https://use.typekit.net/kpz2nxa.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap">
 <style>
   @font-face { font-family: "Raleway"; src: url("assets/682321da671eed5da1c4642d_Raleway-Regular.woff2"); }
+  @font-face { font-family: "Raleway"; font-weight: 500; src: url("assets/682321db050badd47676ef3c_Raleway-Medium.woff2"); }
+  @font-face { font-family: "Raleway"; font-weight: 300; src: url("assets/682326d7cf6c3109894f34cf_Raleway-Light.woff2"); }
+  @font-face { font-family: "Bebas Neue"; src: url("assets/68230af2b57c80ca6ba94666_BebasNeue-Regular.ttf"); }
   * { margin: 0; box-sizing: border-box; }
   body { background: #000; color: #fff; font-family: "Raleway", sans-serif; }
   /* light film grain over the whole page */
@@ -71,9 +77,134 @@
   /* shadow on a wrapper, so it follows the revealed part of the logo instead of being clipped by the mask */
   .hero-logo-wrap { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6))
       drop-shadow(0 6px 22px rgba(0,0,0,.65)) drop-shadow(0 0 48px rgba(0,0,0,.45)); }
+  .hero-badge { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2;
+    width: clamp(56px, 6vw, 96px); height: auto; pointer-events: none;
+    opacity: 0; transition: opacity 1.2s; }
+  .logo-revealed .hero-badge { opacity: 1; }
+  /* once scrolled up to the top bar it stays there, centred on the 52px buttons (top 24px + 26px) */
+  .hero-badge.is-pinned { position: fixed; top: 50px; bottom: auto; transform: translate(-50%, -50%); z-index: 1000; }
+  /* invite: full-screen video with the headline bottom-left */
+  .invite { position: relative; height: 100vh; overflow: hidden; display: flex; align-items: flex-end; padding: 0 3vw 8vh; }
+  .invite video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .invite video { filter: brightness(.1); } /* the black tint; the effect canvas draws the clear video over it */
+  .invite-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .invite-text { position: relative; z-index: 1; }
+  /* top-right actions: smoky plum pills with a gradient rim (deep purple, magenta, a near-white highlight).
+     The rim turns so its highlight points at the cursor: --rim-a is set in the script at the end of the page. */
+  @property --rim-a { syntax: "<angle>"; inherits: false; initial-value: 62deg; }
+  .top-actions { position: fixed; top: 24px; right: 24px; z-index: 1000; display: flex; gap: 12px; }
+  .rim { display: inline-flex; align-items: center; justify-content: center; height: 52px; border: 3px solid transparent;
+    border-radius: 999px; color: #fff; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.35); transition: filter .3s;
+    background:
+      linear-gradient(180deg, #43314c, #3a2a43) padding-box,
+      /* highlight sits at 62deg in the ramp, so starting it at --rim-a - 62deg aims the highlight at --rim-a */
+      conic-gradient(from calc(var(--rim-a) - 62deg), #e15cf2 0deg, #f6c8f9 40deg, #fdf2fe 62deg, #f0b4f6 90deg,
+        #dd52f1 125deg, #a43fc0 160deg, #8a389f 200deg, #6f2d82 250deg, #7a3290 290deg, #b24bd0 330deg, #e15cf2 360deg) border-box; }
+  .rim:hover, .rim:focus-visible { filter: brightness(1.15); }
+  .cta { gap: 19px; padding: 0 25px 0 24px; font: 300 19px/1 "Raleway", sans-serif; letter-spacing: .02em;
+    text-transform: uppercase; text-decoration: none; }
+  .cta svg { width: 19px; height: 21px; display: block; }
+  .search-btn, .menu-btn { width: 52px; padding: 0; font: inherit; }
+  .menu-btn { position: fixed; top: 24px; left: 24px; z-index: 1000; }
+  .menu-btn svg { width: 20px; height: 20px; display: block; }
+  .search-btn svg { width: 20px; height: 20px; display: block; }
+  /* variation switcher: reloads with ?fx= */
+  .fx-switch { position: absolute; bottom: 3vh; right: 3vw; z-index: 1; display: flex; gap: 4px; padding: 4px;
+    border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(0,0,0,.4); backdrop-filter: blur(6px); }
+  .fx-switch a { padding: 6px 14px; border-radius: 999px; color: #fff; text-decoration: none; font-size: 12px;
+    letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
+  .fx-switch a:hover, .fx-switch a:focus-visible { opacity: 1; }
+  .fx-switch a[aria-current] { background: #fff; color: #000; opacity: 1; }
+  .invite h2 { font: 400 clamp(64px, 11.5vw, 190px)/.7 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .invite h2 span { display: block; }
+  .invite-script { font: 400 1.35em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
+    display: inline-block; margin-left: .15em; vertical-align: .05em; }
+  .invite p { margin-top: 5vh; font-weight: 500; font-size: clamp(13px, 1.25vw, 18px); line-height: 1.3;
+    text-transform: uppercase; }
+  /* mist seams between sections (seams.js): a zero-height strip on the boundary; its canvas hangs up into the
+     section above (--above, set from JS) and --below into the one below, over both, never taking the pointer */
+  .seam { position: relative; height: 0; z-index: 5; pointer-events: none; }
+  .seam canvas { position: absolute; left: 0; top: calc(-1 * var(--above, 0px)); width: 100%;
+    height: calc(var(--above, 0px) + var(--below, 2px)); display: block; }
+  /* rooftop experiences: white band, script + Bebas heading, three photo cards */
+  .experiences { background: #fff; color: #000; padding: 9vh 1.5vw 6vh; height: 100vh; display: flex; flex-direction: column; }
+  .experiences h2 { display: flex; justify-content: center; align-items: baseline; gap: .12em; margin-bottom: 9vh; /* room for the script's descenders */
+    font: 400 clamp(64px, min(7.8vw, 15vh), 200px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .experiences h2 em { font: 400 1.4em/.5 "filmotype-yale", "Pinyon Script", cursive; text-transform: none; }
+  .exp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; flex: 1; min-height: 0; } /* fills what the heading leaves */
+  .exp-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
+  .exp-card figure { margin: 0; flex: 1; min-height: 0; overflow: hidden; } /* photo takes the card's spare height */
+  .exp-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+  .exp-card:hover img, .exp-card:focus-visible img { transform: scale(1.04); }
+  .exp-card .row { display: flex; justify-content: space-between; align-items: center; padding-top: 28px;
+    font: 400 clamp(22px, 1.4vw, 36px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .exp-card .row span { display: inline-flex; align-items: center; gap: .3em; }
+  .exp-card .row svg { width: .6em; height: .6em; }
+  @media (max-width: 760px) { .experiences { height: auto; min-height: 100vh; } .exp-grid { grid-template-columns: 1fr; gap: 40px; }
+    .exp-card figure { flex: none; aspect-ratio: 3 / 2; } .experiences h2 { flex-wrap: wrap; } }
+
+  /* events: black band, Day/Nightlife toggle, script + Bebas heading, poster cards on blurred copies of themselves */
+  .events { background: #000; color: #fff; transition: background .6s, color .6s; padding: 5vh 1.5vw 10vh; display: flex; flex-direction: column; }
+  .ev-head { display: flex; align-items: center; gap: 2.4vw; font: 400 clamp(18px, 1.25vw, 30px)/1 "Raleway", sans-serif; text-transform: uppercase; }
+  .ev-toggle { display: flex; }
+  .ev-toggle button { font: 400 .72em/1 "Raleway", sans-serif; text-transform: uppercase; border: 0; padding: .6em .55em; cursor: pointer;
+    background: #fff; color: #000; transition: background .3s, color .3s; }
+  .ev-toggle button[aria-pressed="true"] { background: #e8424f; color: #fff; }
+  .ev-all { margin-left: auto; display: inline-flex; align-items: center; gap: .8em; background: #fff; color: #000; text-decoration: none;
+    padding: 1.1em 1.6em; font-size: .9em; }
+  .ev-all svg { width: .8em; height: .85em; }
+  .events h2 { position: relative; z-index: 1; display: flex; justify-content: center; align-items: baseline; gap: .12em; margin: 14vh 0 10vh; /* room above for the bird; below for the script's descenders */
+    font: 400 clamp(64px, min(11.5vw, 19vh), 260px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; pointer-events: none; }
+  .events h2 em { font: 400 1.4em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
+  .events h2 em, .events h2 span { transition: color .5s; pointer-events: auto; cursor: pointer; } /* clickable: same as the toggle */
+  .events h2 em, .events[data-mode="day"] h2 span { color: #8a8a8a; }
+  .events[data-mode="day"] { background: #fff; color: #000; } /* Day: the section turns white */
+  .events[data-mode="day"] h2 em { color: #000; }
+  .events[data-mode="day"] .ev-all { background: #000; color: #fff; }
+  .events[data-mode="day"] .ev-bg { filter: blur(18px) brightness(1.1) saturate(.8); }
+  .ev-all, .ev-bg { transition: background .6s, color .6s, filter .6s; }
+  .ev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .ev-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
+  .ev-frame { position: relative; overflow: hidden; height: 60vh; display: flex; }
+  .ev-bg { position: absolute; inset: 9% 0 0; width: 100%; height: 91%; object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.15); }
+  .ev-poster { position: relative; margin: 0 10.5%; background: #fff; color: #000; padding: 0 4% 14px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .ev-date { display: block; text-align: center; font: 400 clamp(44px, min(5.6vw, 9vh), 96px)/1.05 "Bebas Neue", sans-serif; }
+  .ev-poster figure { margin: 0; overflow: hidden; flex: 1; min-height: 0; }
+  .ev-poster img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+  .ev-card:hover .ev-poster img, .ev-card:focus-visible .ev-poster img { transform: scale(1.04); }
+  .ev-meta { display: flex; justify-content: space-between; padding-top: 18px; font: 400 clamp(16px, 1.2vw, 26px)/1 "Bebas Neue", sans-serif; }
+  .ev-card h3 { margin: 22px 0 0; font: 400 clamp(22px, 1.75vw, 40px)/1.05 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  @media (max-width: 760px) { .events { height: auto; min-height: 100vh; } .ev-frame { height: auto; } .ev-poster figure { flex: none; aspect-ratio: 4 / 5; } .ev-grid { grid-template-columns: 1fr; gap: 48px; } .ev-head { flex-wrap: wrap; } .events h2 { flex-wrap: wrap; } }
+
+  /* after work: dimmed video behind a Bebas + script heading, four white polaroid cards */
+  .afterwork { position: relative; overflow: hidden; color: #fff; height: 100vh; padding: 3.5vh 1.5vw 5vh; isolation: isolate; display: flex; flex-direction: column; }
+  .afterwork > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+  .afterwork::before { content: ""; position: absolute; inset: 0; background: rgba(40, 40, 40, .55); z-index: -1; }
+  .afterwork .ev-all { background: #000; color: #fff; }
+  .afterwork h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: 6vh 0 8vh;
+    font: 400 clamp(64px, min(8.5vw, 15vh), 220px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .afterwork h2 em { font: 400 1.45em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
+  .aw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 4.8vw; flex: 1; min-height: 0; }
+  .aw-card { background: #fff; color: #000; text-decoration: none; padding: 20px 20px 22px; display: flex; flex-direction: column; min-height: 0; }
+  .aw-card figure { margin: 0; overflow: hidden; flex: 1; min-height: 0; }
+  .aw-card img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+  .aw-card:hover img, .aw-card:focus-visible img { transform: scale(1.04); }
+  .aw-card h3 { margin: 24px 0 10px; font: 400 clamp(26px, 2.3vw, 52px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .aw-card p { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 1em;
+    font: 500 clamp(11px, .75vw, 16px)/1.2 "Raleway", sans-serif; text-transform: uppercase; }
+  .aw-card p svg { flex: none; width: 1em; height: 1em; }
+  @media (max-width: 1000px) { .afterwork { height: auto; min-height: 100vh; } .aw-card figure { flex: none; aspect-ratio: 505 / 555; } .aw-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .aw-grid { grid-template-columns: 1fr; margin: 0; } }
 </style>
+<link rel="stylesheet" href="assets/lenis.css">
 </head>
 <body>
+
+<button class="rim menu-btn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div class="top-actions">
+  <button class="rim search-btn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+  <a class="rim cta" href="#">Weekly Events<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="#fff" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></a>
+</div>
 
 <section class="hero" id="hero">
   <img class="hero-hill" src="assets/6822eadef78094f516ad69d7_Group 427324394.avif" alt="">
@@ -83,10 +214,137 @@
     <canvas id="moss"></canvas>
   </div>
   <canvas class="hero-bird" id="bird"></canvas>
+  <canvas class="hero-bird" id="bird2"></canvas>
   <div class="hero-content" id="heroContent">
     <h1><span class="hero-logo-wrap"><img class="hero-logo" src="assets/logo.svg" alt="Somewhere Nowhere — Lounge | Nightclub | Rooftop Pool"></span></h1>
   </div>
+  <img class="hero-badge" src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt="">
 </section>
+
+<section class="invite" id="invite">
+  <video autoplay muted loop playsinline poster="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-poster-00001.jpg">
+    <source src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-transcode.webm" type="video/webm">
+    <source src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-transcode.mp4" type="video/mp4">
+  </video>
+  <nav class="fx-switch" aria-label="Video effect">
+    <a href="?fx=lens#invite" data-fx="lens">Lens</a><a href="?fx=fluid#invite" data-fx="fluid">Fluid</a>
+  </nav>
+  <div class="invite-text">
+    <h2><span>We invite</span><span>You to <em class="invite-script">Join Us</em></span></h2>
+    <p>Somewhere Nowhere is more than a place; it's an escape. A refined urban oasis where the everyday becomes extraordinary.<br>
+      Join us year-round and lose yourself in the magic.</p>
+  </div>
+</section>
+
+<div class="seam" id="seamInviteRooftop" aria-hidden="true"></div>
+<section class="experiences">
+  <h2><em>Rooftop</em> Experiences</h2>
+  <div class="exp-grid">
+    <a class="exp-card" href="#">
+      <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Rooftop Pool" loading="lazy"></figure>
+      <div class="row">Rooftop Pool<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+    </a>
+    <a class="exp-card" href="#">
+      <figure><img src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="Lounge" loading="lazy"></figure>
+      <div class="row">Lounge<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+    </a>
+    <a class="exp-card" href="#">
+      <figure><img src="assets/6839857c4a2d78fa8eb89d7f_winter.avif" alt="Winter Igloos" loading="lazy"></figure>
+      <div class="row">Winter Igloos<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+    </a>
+  </div>
+</section>
+
+<section class="events" id="events" data-mode="nightlife">
+  <div class="ev-head">
+    Events
+    <div class="ev-toggle" role="group" aria-label="Show">
+      <button type="button" data-mode="day" aria-pressed="false">Day</button><button type="button" data-mode="nightlife" aria-pressed="true">Nightlife</button>
+    </div>
+    <a class="ev-all" href="#"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</a>
+  </div>
+  <h2><em>Day</em> <span>&amp; Nightlife</span></h2>
+  <div class="ev-grid">
+    <a class="ev-card" href="#">
+      <div class="ev-frame">
+        <img class="ev-bg" src="assets/6af643c47e12ef94e39074f3_WhatsApp Image 2026-11-12 at 17.44.26.jpeg" alt="" loading="lazy">
+        <div class="ev-poster">
+          <time class="ev-date" datetime="2026-12-04">12.4.26</time>
+          <figure><img src="assets/6af643c47e12ef94e39074f3_WhatsApp Image 2026-11-12 at 17.44.26.jpeg" alt="Michael Simpson poster" loading="lazy"></figure>
+          <div class="ev-meta"><span>Friday</span><span>11:00 PM</span></div>
+        </div>
+      </div>
+      <h3>Michael Simpson</h3>
+    </a>
+    <a class="ev-card" href="#">
+      <div class="ev-frame">
+        <img class="ev-bg" src="assets/6af63d3103513923a2241d9c_WhatsApp Image 2026-11-12 at 17.24.57.avif" alt="" loading="lazy">
+        <div class="ev-poster">
+          <time class="ev-date" datetime="2026-12-05">12.5.26</time>
+          <figure><img src="assets/6af63d3103513923a2241d9c_WhatsApp Image 2026-11-12 at 17.24.57.avif" alt="Haus of Joon: HVMZA poster" loading="lazy"></figure>
+          <div class="ev-meta"><span>Saturday</span><span>11:00 PM</span></div>
+        </div>
+      </div>
+      <h3>Haus of Joon: HVMZA (with Ardeshir and SHNKR)</h3>
+    </a>
+    <a class="ev-card" href="#">
+      <div class="ev-frame">
+        <img class="ev-bg" src="assets/6af63b7f0748ccc6e83fea58_WhatsApp Image 2026-11-12 at 17.07.48.avif" alt="" loading="lazy">
+        <div class="ev-poster">
+          <time class="ev-date" datetime="2026-12-06">12.6.26</time>
+          <figure><img src="assets/6af63b7f0748ccc6e83fea58_WhatsApp Image 2026-11-12 at 17.07.48.avif" alt="AJNA, Loco Carnaval Sundays poster" loading="lazy"></figure>
+          <div class="ev-meta"><span>Sunday</span><span>11:00 PM</span></div>
+        </div>
+      </div>
+      <h3>AJNA (Loco Carnaval Sundays)</h3>
+    </a>
+  </div>
+</section>
+<section class="afterwork" id="afterwork">
+  <video autoplay muted loop playsinline poster="assets/6825b72132e1b861b48c7111_1-poster-00001.jpg">
+    <source src="assets/6825b72132e1b861b48c7111_1-transcode.webm" type="video/webm">
+    <source src="assets/6825b72132e1b861b48c7111_1-transcode.mp4" type="video/mp4">
+  </video>
+  <div class="ev-head">
+    Events
+    <a class="ev-all" href="#"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</a>
+  </div>
+  <h2><span>After</span> <em>Work</em></h2>
+  <div class="aw-grid">
+    <!-- shortcut: first three photos are stand-ins from assets; swap in the martini / jazz / comedy shots when you have them -->
+    <a class="aw-card" href="#">
+      <figure><img src="assets/685d43d30cc893242cfc9388_deck section.avif" alt="Martini Power Hour" loading="lazy"></figure>
+      <h3>Martini Power Hour</h3>
+      <p>Thursday – Sunday, 5–8 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Gotham Jazz" loading="lazy"></figure>
+      <h3>Gotham Jazz</h3>
+      <p>Every Wednesday, 7 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/686260aef43c3164c151821f_MAR24_VCO_EVENT007.avif" alt="Comedy Nights" loading="lazy"></figure>
+      <h3>Comedy Nights</h3>
+      <p>Every Friday, 9:00 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/6a8f3f3e2f5b0aadfecd1439_Sinatra website.avif" alt="Sinatra Under the Stars" loading="lazy"></figure>
+      <h3>Sinatra</h3>
+      <p>Every Friday, 8:30 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+    </a>
+  </div>
+</section>
+<script>
+  // Day/Nightlife toggle: turns the section white/black and flips which word of the heading is lit (the second bird
+  // sits on the active button, see bird.js events); only nightlife events exist so far
+  document.querySelectorAll(".ev-toggle button").forEach((b, _, all) => b.addEventListener("click", () => {
+    all.forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("events").dataset.mode = b.dataset.mode;
+  }));
+  // the heading's words switch too: "Day" presses Day, "& Nightlife" presses Nightlife (the buttons stay the keyboard way)
+  document.querySelector(".events h2 em").addEventListener("click", () => document.querySelector('.ev-toggle [data-mode="day"]').click());
+  document.querySelector(".events h2 span").addEventListener("click", () => document.querySelector('.ev-toggle [data-mode="nightlife"]').click());
+</script>
 
 <script type="importmap">
   { "imports": {
@@ -98,6 +356,11 @@
 import * as THREE from "three";
 import { initMoss } from "./moss.js";
 import { initBird } from "./bird.js";
+import { initInvite } from "./invite.js";
+initInvite(document.querySelector(".invite"));
+import { initSeam } from "./seams.js";
+// video -> rooftop: mist (variation 07), white fog
+initSeam(document.getElementById("seamInviteRooftop"), { paper: [1, 1, 1], above: () => innerHeight * 0.4 });
 
 const hero = document.getElementById("hero");
 const content = document.getElementById("heroContent");
@@ -174,6 +437,31 @@ const TOP_FADE = 0.22; // top share of the tree image that fades out; moss fades
 blendEdges(treeImg);
 initMoss({ hero, wrap: plants, img: treeImg, canvas: document.getElementById("moss"), reduceMotion, topFade: TOP_FADE });
 initBird({ hero, canvas: document.getElementById("bird"), reduceMotion, logo: document.querySelector(".hero-logo") });
+// second bird: in from the right, perches bottom-left by the hill, and flies the cursor's mirror image left-right
+initBird({ hero, canvas: document.getElementById("bird2"), reduceMotion, perch: [-0.32, -0.3], from: 1, follow: [0, 70], stiffness: 5, mirror: [-1, 1],
+  orbit: [0.05, -0.12, 0.22, 0.1], // intro: loops an oval below the middle, never up by the logo
+  // on scroll: flies down into the video section, then hops between "Join Us" and "INVITE", sitting on each
+  // (nudge `at` to move a spot: x share of the word's width, y em from its middle, - is up)
+  scrollTo: { spots: [
+    { el: document.querySelector(".invite-script"), at: [0.3, -0.25] },
+    { el: document.querySelector(".invite h2 span"), at: [0.72, -0.42] },
+  ],
+  // then in the rooftop section: over the cards left to right, then back to sit on the top edge of the first card,
+  // beside the "Rooftop" heading, facing right
+  rooftop: (() => {
+    const figs = document.querySelectorAll(".exp-card figure");
+    return { section: document.querySelector(".experiences"), tour: [
+      { el: figs[0], at: [0.5, 0.35], share: true },
+      { el: figs[1], at: [0.5, 0.25], share: true },
+      { el: figs[2], at: [0.5, 0.35], share: true },
+      { el: figs[0], at: [0.78, 0], share: true, feet: true, face: 1 }, // landing: top edge of the first card, by "Rooftop"
+    ] };
+  })(),
+  // then in the events section: sits on the heading's lit word ("Day" or "Nightlife", per the toggle), moving over when it changes
+  events: { section: document.getElementById("events"),
+    spot: () => document.getElementById("events").dataset.mode === "day"
+      ? { el: document.querySelector(".events h2 em"), at: [0.45, -0.25], face: 1 }
+      : { el: document.querySelector(".events h2 span"), at: [0.62, -0.42], face: 1 } } } });
 
 // Bake a blended copy of the tree once, and show it in place of the raw cut-out:
 // edges feathered inward, a soft shadow so it sits in the scene, and a tint toward the photo's night lighting.
@@ -244,7 +532,10 @@ renderer.setAnimationLoop(() => {
   }
   hero.style.opacity = Math.min(1, p * 3); // fade up from black
   const q = Math.min(1, Math.max(0, (p - 0.35) / 0.65)), hq = 1 - (1 - q) ** 3; // headline follows a beat later
-  content.style.opacity = hq;
+  // Scroll parallax: far layers lag behind the page (pushed down), near ones less, so depth reads on scroll.
+  const vh = hero.clientHeight, sc = reduceMotion ? 0 : Math.min(1, scrollY / vh), py = sc * vh;
+  content.style.opacity = hq * (1 - sc * 1.4);
+  renderer.domElement.style.transform = `translate3d(0, ${py * 0.5}px, 0)`;
 
   camera.rotation.set(
     -(cur.y + Math.sin(t * 0.3) * DRIFT) * PITCH_MAX + land * INTRO_PITCH,
@@ -252,12 +543,45 @@ renderer.setAnimationLoop(() => {
     0, "YXZ");
   // Shift the plants by the same screen distance the camera turn moves the photo's centre.
   const sx = focalPx * Math.tan(camera.rotation.y), sy = focalPx * Math.tan(camera.rotation.x);
-  hill.style.transform = `translate3d(${sx * HILL_DEPTH}px, ${sy * HILL_DEPTH}px, 0)`;
-  plants.style.transform = `translate3d(${sx * TREE_DEPTH}px, ${sy * TREE_DEPTH}px, 0)`;
+  hill.style.transform = `translate3d(${sx * HILL_DEPTH}px, ${sy * HILL_DEPTH + py * 0.3}px, 0)`;
+  plants.style.transform = `translate3d(${sx * TREE_DEPTH}px, ${sy * TREE_DEPTH + py * 0.12}px, 0)`;
   // Logo stays put (no parallax); only the landing rise moves it, snapped to device pixels so the SVG stays crisp.
-  content.style.transform = `translateY(${Math.round((1 - hq) * 28 * devicePixelRatio) / devicePixelRatio}px)`;
+  content.style.transform = `translateY(${Math.round(((1 - hq) * 28 + py * 0.6) * devicePixelRatio) / devicePixelRatio}px)`;
   renderer.render(scene, camera);
 });
 </script>
+<script>
+// Rims: each one's highlight eases round to face the cursor (angle clockwise from up, as conic-gradient counts it).
+{
+  const rims = [...document.querySelectorAll(".rim")].map((el) => ({ el, a: 62, to: 62 })); // 62deg: highlight top-right, as in the design
+  addEventListener("pointermove", (e) => {
+    for (const r of rims) {
+      const b = r.el.getBoundingClientRect();
+      const to = Math.atan2(e.clientX - (b.left + b.width / 2), -(e.clientY - (b.top + b.height / 2))) * 180 / Math.PI;
+      r.to = r.a + ((to - r.a) % 360 + 540) % 360 - 180; // shortest way round
+    }
+  }, { passive: true });
+  const step = () => {
+    for (const r of rims) { r.a += (r.to - r.a) * 0.12; r.el.style.setProperty("--rim-a", r.a.toFixed(1) + "deg"); }
+    requestAnimationFrame(step);
+  };
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) step();
+}
+</script>
+<script>
+// Bottom-centre badge: scrolls up with the hero, then pins to the top bar when its centre reaches it.
+{
+  const hero = document.getElementById("hero"), badge = document.querySelector(".hero-badge");
+  const update = () => { // where its centre would be if not pinned: hero bottom - 4vh - half its height
+    const centre = hero.getBoundingClientRect().bottom - innerHeight * 0.04 - badge.offsetHeight / 2;
+    badge.classList.toggle("is-pinned", centre <= 50);
+  };
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update);
+  update();
+}
+</script>
+<script src="assets/lenis.min.js"></script>
+<script>new Lenis({ autoRaf: true });</script>
 </body>
 </html>

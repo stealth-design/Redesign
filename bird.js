@@ -6,8 +6,12 @@
 // only ever blurs a small area. The dust is a separate plain 2D canvas, so the glow never blurs it.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 
-const MODEL = "bird/Hummingbird_v7.glb";
+// the model's meshes are Draco-compressed; the decoder comes from the same three.js release on the CDN
+const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+
+const MODEL = "bird/Hummingbird_v11.glb";
 const BIRD_PX = 150;        // bird length in px on a 1600px-wide hero
 const BOX = 2.6;            // bird canvas size, in bird lengths (room for wings, tilt and turning)
 // Depth in the room: the bird shrinks toward the room's vanishing point (the far windows, just below centre)
@@ -40,9 +44,23 @@ const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.
 
 // logo: element the bird reveals as it sweeps over it. --rl/--rr (0..1 across the logo) are the left/right edges
 // of the stretch the bird has actually flown over; a CSS mask shows only that stretch, so reveal and flight stay in sync.
-export function initBird({ hero, canvas, reduceMotion, logo }) {
+// For a second bird (no logo): perch, where it sits; from, -1 enters from the left, 1 from the right; follow, its
+// offset from the cursor in px at 1600 wide (x right, y up); stiffness, a lower value trails further behind;
+// mirror, multiplies the cursor's position about the hero centre: [-1, 1] flies the mirror image of the cursor
+// left-right (cursor goes right, bird goes left), [-1, -1] reverses both directions; orbit, [x, y, rx, ry] as shares of
+// the hero from its centre (y up): instead of sweeping a logo, its intro flies in at that height and loops an oval there;
+// scrollTo, { spots: [{ el, at: [x, y] }, ...] }: once the page scrolls it leaves the hero, flies down and sits on
+// the first spot, then hops from spot to spot in a loop while it's there; a spot is x (share of el's width) and
+// y (em from el's box's middle, + down); feet: true puts its feet (not its middle) on the spot; face: 1 / -1 sits
+// facing right / left. With rooftop: { section, tour: [spots] }, once that section's top is a third
+// of the way up the screen it flies the tour's spots in turn and sits on the last one. With events: { section, spot() },
+// likewise once that section is reached it sits on the spot spot() returns each frame, flying over when it changes. Its canvases are then fixed to
+// the screen, since the hero clips.
+export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PERCH, from = -1,
+  follow = [0, FOLLOW_OFFSET], stiffness = STIFFNESS, mirror = [1, 1], orbit, scrollTo }) {
   let rl = null, rr = null; // null until the bird first reaches the logo
-  const showSpan = () => { logo?.style.setProperty("--rl", rl); logo?.style.setProperty("--rr", rr); };
+  const showSpan = () => { logo?.style.setProperty("--rl", rl); logo?.style.setProperty("--rr", rr);
+    if (logo && rl <= -0.2 && rr >= 1.2) hero.classList.add("logo-revealed"); }; // top logo fully shown: CSS reveals the bottom badge
   const revealAll = () => { rl = -0.2; rr = 1.2; showSpan(); };
   logo?.style.setProperty("--rl", -1); logo?.style.setProperty("--rr", -1); // fully hidden until then (a span at 0.5 leaves a sliver)
   if (reduceMotion) revealAll();
@@ -87,6 +105,10 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
   // Dust canvas: full hero, plain 2D, no filter, so the particles stay crisp.
   const dustCanvas = document.createElement("canvas");
   dustCanvas.className = "hero-bird-dust";
+  if (scrollTo) { // outside the hero's clip, and over the section seams (z-index 5), under the top bar (1000)
+    canvas.style.position = dustCanvas.style.position = "fixed";
+    canvas.style.zIndex = dustCanvas.style.zIndex = 6;
+  }
   canvas.after(dustCanvas);
   const dctx = dustCanvas.getContext("2d");
   const dX = new Float32Array(DUST_MAX), dY = new Float32Array(DUST_MAX);
@@ -108,8 +130,9 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
   size();
 
   // Positions are in px from the hero centre, y up.
-  const perch = () => new THREE.Vector2(W * PERCH[0], H * PERCH[1]);
-  const entry = () => new THREE.Vector2(-W * 0.65, H * 0.22); // off-screen left
+  const perch = () => new THREE.Vector2(W * perchAt[0], H * perchAt[1]);
+  const entry = () => new THREE.Vector2(from * W * 0.65, orbit ? H * orbit[1] : H * 0.22); // off-screen, left or right
+  const perchYaw = perchAt[0] > 0 ? Math.PI + 0.35 : -0.35; // perched, it looks into the page
   const pos = entry(), vel = new THREE.Vector2(), target = pos.clone();
   let pointer = null, lastMove = -Infinity, yaw = -0.35, mixer, hover, fly, sit;
   // intro -> return (glide to the perch) -> perched -> free (follows the cursor) -> return ...
@@ -120,6 +143,16 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
     const d = Math.hypot((p.x - W * VANISH[0]) / (W / 2), (p.y - H * VANISH[1]) / (H / 2));
     return THREE.MathUtils.lerp(FAR, NEAR, THREE.MathUtils.smoothstep(d, 0.1, 1.0));
   };
+  let sat = false, satAt = 0, spotIdx = 0, hop = null; // scrollTo: sitting on a spot, since when, which, hopping
+  const DWELL = 2.5, HOP = 1.4; // s sitting on each spot, s for the hop to the next
+  // a spot in viewport px: x a share of el's width; y em from its middle (- up), or with share: true a share of its height
+  const spotOf = ({ el, at, share }) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width * at[0], y: share ? r.top + r.height * at[1] : r.top + r.height / 2 + at[1] * parseFloat(getComputedStyle(el).fontSize) };
+  };
+  const spotAt = (i) => spotOf(scrollTo.spots[i]);
+  let sitFace = 0; // a spot's face: 1 sits facing right, -1 left, 0 as it arrived
+  let stage = "invite", tourIdx = 0; // scrollTo: which section it's in, and how far along the rooftop tour
   let simTime = 0; // sum of the (capped) frame steps: the reveal follows this, so slow devices play it fully, not skip it
   if (reduceMotion) pos.copy(perch());
   const wingBones = [], tmp = new THREE.Vector3();
@@ -131,7 +164,7 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
   });
   hero.addEventListener("pointerleave", () => { pointer = null; });
 
-  new GLTFLoader().load(MODEL, (gltf) => {
+  new GLTFLoader().setDRACOLoader(draco).load(MODEL, (gltf) => {
     const model = gltf.scene;
     // Centre the model and normalise it to 1 unit long, so BIRD_PX sets its on-screen size.
     const b = new THREE.Box3().setFromObject(model);
@@ -176,18 +209,68 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
     if (!mixer) return;
 
     const now = performance.now() / 1000;
+    // fixed canvases are placed on the screen, so they need the hero's offset; the bird's maths stays in hero space
+    const heroTop = scrollTo ? hero.getBoundingClientRect().top : 0;
+    if (scrollTo && mode !== "intro") {
+      if (-heroTop > 40) {
+        // Scrolled: fly down to the text and hop between its spots, sitting a while on each. While the current spot
+        // is still low off-screen the bird is held low on the screen, hovering as the hero scrolls away under it;
+        // once it's reachable the target is fixed to the text (in hero space it no longer moves), so a sitting
+        // bird scrolls with the page.
+        const spot = spotAt(spotIdx), low = innerHeight * 0.72, held = spot.y > low;
+        const toHero = (x, y) => target.set(x - W / 2, H / 2 - (y - heroTop)); // viewport px -> hero space
+        if (mode !== "scroll") { mode = "scroll"; sat = false; hop = null; stage = "invite"; }
+        const roof = scrollTo.rooftop, evs = scrollTo.events, reached = (sec) => sec.getBoundingClientRect().top < innerHeight * 0.35;
+        const next = evs && reached(evs.section) ? "events" : roof && reached(roof.section) ? "rooftop" : "invite";
+        if (next !== stage) { stage = next; tourIdx = 0; sat = false; hop = null; }
+        if (stage === "events") {
+          // Events: sit on whatever spot evs.spot() names now (the active toggle); when that changes, fly over to it
+          const sp = evs.spot(), p = spotOf(sp);
+          toHero(p.x, p.y - (sp.feet ? BIRD_PX * scale * depthScale * 0.22 : 0));
+          sitFace = sp.face || 0;
+          const d = pos.distanceTo(target);
+          if (!sat && d < 6 * scale && vel.length() < 40 * scale) sat = true; // landed
+          else if (sat && d > 20 * scale) sat = false; // its spot moved away: take off
+        } else if (stage === "rooftop") {
+          // Rooftop: fly the tour's waypoints over the cards, then land on its last spot and stay. Each waypoint is
+          // passed, not stopped at: the next one is taken once the bird is near, and the spring rounds the corners.
+          const last = roof.tour.length - 1, sp = roof.tour[tourIdx], p = spotOf(sp);
+          // feet: the spot is where its feet go, so the bird's centre sits that far above it
+          toHero(p.x, p.y - (sp.feet ? BIRD_PX * scale * depthScale * 0.22 : 0));
+          sitFace = tourIdx === last ? sp.face || 0 : 0;
+          const d = pos.distanceTo(target);
+          if (tourIdx < last) { if (d < 70 * scale) tourIdx++; }
+          else if (!sat && d < 6 * scale && vel.length() < 40 * scale) sat = true; // landed
+        } else if (held) {
+          sat = false; hop = null;
+          toHero(spot.x + Math.sin(t * 0.7) * W * 0.03, low + Math.sin(t * 1.3) * H * 0.015); // lazy drift while waiting
+        } else if (hop) {
+          const u = Math.min(1, (t - hop.start) / HOP), e = u * u * (3 - 2 * u), a = spotAt(hop.from), b = spotAt(hop.to);
+          toHero(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e - Math.sin(u * Math.PI) * H * 0.1); // an arc up and over
+          if (u >= 1) { spotIdx = hop.to; hop = null; }
+        } else {
+          toHero(spot.x, spot.y);
+          if (!sat && pos.distanceTo(target) < 6 * scale && vel.length() < 40 * scale) { sat = true; satAt = t; } // landed
+          else if (sat && t - satAt > DWELL) { sat = false; hop = { from: spotIdx, to: (spotIdx + 1) % scrollTo.spots.length, start: t }; }
+        }
+      } else if (mode === "scroll") { mode = "return"; sat = false; hop = null; } // back at the top: home to the perch
+    }
     if (mode === "intro") {
       // Fly in from the left to the top centre, sweep the logo's width revealing it, then go to the perch.
       const k = simTime - introStart, L = logo ? logoBox() : { x0: 0, x1: 0, y: H * 0.3 };
       const centre = new THREE.Vector2((L.x0 + L.x1) / 2, L.y);
       if (k < INTRO_IN) {
         const e = 1 - (1 - k / INTRO_IN) ** 3; // ease out
-        target.copy(entry()).lerp(centre, e);
+        // the orbit starts at the oval's near end (the side it came in), so the hand-over has no jump
+        const start = orbit ? new THREE.Vector2(W * (orbit[0] + from * orbit[2]), H * orbit[1]) : centre;
+        target.copy(entry()).lerp(start, e);
       } else if (k < INTRO_IN + INTRO_SWING) {
         const u = (k - INTRO_IN) / INTRO_SWING;
         // Sweep the logo's full width: centre -> right end -> left end -> centre, dipping gently through each pass.
         const half = (L.x1 - L.x0) / 2 || W * 0.14;
-        target.set(centre.x + Math.sin(u * Math.PI * 2) * half * 1.08, centre.y + Math.sin(u * Math.PI * 4) * H * 0.02); // past the ends: the spring lags
+        if (orbit) // one oval lap, away from the logo: from the near end, under, round and back
+          target.set(W * (orbit[0] + from * orbit[2] * Math.cos(u * Math.PI * 2)), H * (orbit[1] - orbit[3] * Math.sin(u * Math.PI * 2)));
+        else target.set(centre.x + Math.sin(u * Math.PI * 2) * half * 1.08, centre.y + Math.sin(u * Math.PI * 4) * H * 0.02); // past the ends: the spring lags
       } else mode = "return";
       // The revealed stretch is exactly where the bird itself (not its target: the spring lags) has flown over
       // the logo, starting from the moment it first reaches it on the way in.
@@ -196,7 +279,7 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
         if (rl === null && over) rl = rr = f;
         if (rl !== null) { rl = Math.min(rl, Math.max(f, -0.2)); rr = Math.max(rr, Math.min(f, 1.2)); showSpan(); }
       }
-    } else if (rl === null || rl > -0.2 || rr < 1.2) {
+    } else if (logo && (rl === null || rl > -0.2 || rr < 1.2)) {
       if (rl === null) rl = rr = 0.5; // never reached it (e.g. resized mid-intro): open from the centre
       // Intro over: open whatever the bird missed, smoothly.
       rl = Math.max(-0.2, rl - dt * 0.6); rr = Math.min(1.2, rr + dt * 0.6); showSpan();
@@ -204,7 +287,7 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
     if (mode === "free") {
       // Follow just above the cursor; once it rests or leaves, go back and sit.
       if (pinned || !pointer || now - lastMove > IDLE_AFTER) mode = "return";
-      else target.set(pointer.x, pointer.y + FOLLOW_OFFSET * scale * depthScale);
+      else target.set(pointer.x * mirror[0] + follow[0] * scale * depthScale, pointer.y * mirror[1] + follow[1] * scale * depthScale);
     } else if (mode === "perched") {
       target.copy(perch());
       if (!pinned && pointer && lastMove > perchedAt) mode = "free"; // cursor moved: take off
@@ -215,22 +298,23 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
     }
 
     // Damped spring toward the target.
-    vel.addScaledVector(target.clone().sub(pos), STIFFNESS * dt).multiplyScalar(Math.exp(-DAMPING * dt));
+    vel.addScaledVector(target.clone().sub(pos), stiffness * dt).multiplyScalar(Math.exp(-DAMPING * dt));
     pos.addScaledVector(vel, dt);
     // Sitting: crossfade into the perched pose (and out again on take-off).
-    sitWeight += ((mode === "perched" ? 1 : 0) - sitWeight) * (1 - Math.exp(-3 * dt));
+    sitWeight += ((mode === "perched" || sat ? 1 : 0) - sitWeight) * (1 - Math.exp(-3 * dt));
     // Depth: size follows where it is in the room, eased so it never pops.
     depthScale += (depthAt(pos) - depthScale) * (1 - Math.exp(-4 * dt));
     rig.scale.setScalar(BIRD_PX * scale * depthScale);
     const bob = Math.sin(t * 2.2) * 4 * scale * depthScale * (1 - sitWeight); // hover bob only while flying
     rig.position.y = bob;
     // Move the small canvas so its centre sits on the bird.
-    canvas.style.transform = `translate3d(${W / 2 + pos.x - box / 2}px, ${H / 2 - pos.y - box / 2}px, 0)`;
+    canvas.style.transform = `translate3d(${W / 2 + pos.x - box / 2}px, ${H / 2 - pos.y - box / 2 + heroTop}px, 0)`;
 
     // Face the direction of travel, turned a little toward the viewer (3/4 view).
-    // Perched, it turns to look into the page (left), since it sits at the bottom right.
+    // Perched, it turns to look into the page.
     const vx = vel.x / scale, turn = 1 - Math.exp(-6 * dt);
-    if (mode === "perched") yaw += (Math.PI + 0.35 - yaw) * turn * 0.5;
+    if (mode === "perched") yaw += (perchYaw - yaw) * turn * 0.5;
+    else if (sat && sitFace) yaw += ((sitFace > 0 ? -0.35 : Math.PI + 0.35) - yaw) * turn * 0.5; // sits facing its spot's way
     else if (vx > 25) yaw += (-0.35 - yaw) * turn;
     else if (vx < -25) yaw += (Math.PI + 0.35 - yaw) * turn;
     yawGroup.rotation.y = yaw;
@@ -263,8 +347,9 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
         dLife[i] = 0.7 + Math.random() * 0.9;
       }
     }
-    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    dctx.clearRect(0, 0, W, H);
+    dctx.setTransform(1, 0, 0, 1, 0, 0);
+    dctx.clearRect(0, 0, dustCanvas.width, dustCanvas.height);
+    dctx.setTransform(dpr, 0, 0, dpr, 0, heroTop * dpr);
     const drag = Math.exp(-1.8 * dt), r = GLOW.dustSize / 2;
     for (let i = 0; i < DUST_MAX; i++) {
       if (dAge[i] >= dLife[i]) continue;
@@ -283,7 +368,7 @@ export function initBird({ hero, canvas, reduceMotion, logo }) {
   });
 
   // Glow debugger: open the page with ?debug. The panel library loads only then.
-  if (new URLSearchParams(location.search).has("debug")) {
+  if (logo && new URLSearchParams(location.search).has("debug")) { // one panel, on the first bird
     const defaults = { ...GLOW };
     import("https://cdn.jsdelivr.net/npm/lil-gui@0.19/+esm").then(({ default: GUI }) => {
       const gui = new GUI({ title: "Bird glow debugger" });
