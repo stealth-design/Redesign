@@ -110,6 +110,15 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
     canvas.style.zIndex = dustCanvas.style.zIndex = 6;
   }
   canvas.after(dustCanvas);
+  // Below the hero (Join Us, rooftop, events): a black, blurred copy of the bird offset down-right (light from the
+  // top left), cast on the section; none in the hero
+  let shadow = null, sctx = null, shadowOn = 0;
+  if (scrollTo) {
+    shadow = document.createElement("canvas");
+    Object.assign(shadow.style, { position: "fixed", left: 0, top: 0, zIndex: 6, pointerEvents: "none", opacity: 0, willChange: "transform" });
+    canvas.before(shadow); // same z-index, earlier in the page: under the bird
+    sctx = shadow.getContext("2d");
+  }
   const dctx = dustCanvas.getContext("2d");
   const dX = new Float32Array(DUST_MAX), dY = new Float32Array(DUST_MAX);
   const dVX = new Float32Array(DUST_MAX), dVY = new Float32Array(DUST_MAX);
@@ -124,7 +133,11 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
     renderer.setSize(box, box);
     Object.assign(camera, { left: -box / 2, right: box / 2, top: box / 2, bottom: -box / 2 });
     camera.updateProjectionMatrix();
-    dustCanvas.width = W * dpr; dustCanvas.height = H * dpr;
+    // fixed (scrollTo): the canvas covers the window, not the hero (shorter than the window once its height is capped)
+    const dh = scrollTo ? innerHeight : H;
+    dustCanvas.width = W * dpr; dustCanvas.height = dh * dpr;
+    dustCanvas.style.width = W + "px"; dustCanvas.style.height = dh + "px";
+    if (shadow) { shadow.width = shadow.height = renderer.domElement.width; shadow.style.width = shadow.style.height = box + "px"; }
   };
   addEventListener("resize", size);
   size();
@@ -308,7 +321,8 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
     const bob = Math.sin(t * 2.2) * 4 * scale * depthScale * (1 - sitWeight); // hover bob only while flying
     rig.position.y = bob;
     // Move the small canvas so its centre sits on the bird.
-    canvas.style.transform = `translate3d(${W / 2 + pos.x - box / 2}px, ${H / 2 - pos.y - box / 2 + heroTop}px, 0)`;
+    const cx = W / 2 + pos.x - box / 2, cy = H / 2 - pos.y - box / 2 + heroTop;
+    canvas.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
 
     // Face the direction of travel, turned a little toward the viewer (3/4 view).
     // Perched, it turns to look into the page.
@@ -329,6 +343,19 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
     sit.setEffectiveWeight(sitWeight);
     mixer.update(dt);
     renderer.render(scene, camera);
+
+    if (shadow) {
+      shadowOn += ((mode === "scroll" ? 1 : 0) - shadowOn) * (1 - Math.exp(-3 * dt));
+      shadow.style.opacity = (shadowOn * (0.6 - 0.25 * (1 - sitWeight))).toFixed(3); // flying: higher up, fainter
+      if (shadowOn > 0.01) {
+        // copied in the same frame as the render, so the WebGL buffer is still there to read
+        sctx.clearRect(0, 0, shadow.width, shadow.height);
+        sctx.drawImage(renderer.domElement, 0, 0);
+        const lift = 1 - sitWeight, off = (8 + 34 * lift) * scale * depthScale; // further off and softer the higher it is
+        shadow.style.transform = `translate3d(${cx + off}px, ${cy + off * 1.3}px, 0)`;
+        shadow.style.filter = `brightness(0) blur(${((3 + 9 * lift) * scale).toFixed(1)}px)`;
+      }
+    }
 
     // Shed dust from the flapping wings: more the faster it flies. Stored in hero px, y down.
     if (!reduceMotion && wingBones.length) {

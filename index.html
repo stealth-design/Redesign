@@ -12,6 +12,8 @@
   @font-face { font-family: "Raleway"; font-weight: 500; src: url("assets/682321db050badd47676ef3c_Raleway-Medium.woff2"); }
   @font-face { font-family: "Raleway"; font-weight: 300; src: url("assets/682326d7cf6c3109894f34cf_Raleway-Light.woff2"); }
   @font-face { font-family: "Bebas Neue"; src: url("assets/68230af2b57c80ca6ba94666_BebasNeue-Regular.ttf"); }
+  :root { --vh: 1vh; } /* a section is never taller than the screen is wide (phones excepted): full height on landscape, capped on portrait monitors */
+  @media (min-width: 761px) { :root { --vh: min(1vh, 1vw); } }
   * { margin: 0; box-sizing: border-box; }
   body { background: #000; color: #fff; font-family: "Raleway", sans-serif; }
   /* light film grain over the whole page */
@@ -28,7 +30,7 @@
     83%  { transform: translate(-6%, -5%); }
   }
   @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
-  .hero { position: relative; height: 100vh; overflow: hidden; }
+  .hero { position: relative; height: calc(100 * var(--vh)); overflow: hidden; }
   .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   /* darken edges so text reads over the busy photo */
   .hero::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; /* over the tree too */
@@ -61,7 +63,7 @@
   .hero .hero-bird { inset: auto; left: 0; top: 0; z-index: 3; /* above the headline */ pointer-events: none; opacity: 0; transition: opacity 1s;
     will-change: transform; } /* glow filter is set from GLOW in bird.js (tune live with ?debug) */
   .hero .hero-bird-dust { z-index: 3; pointer-events: none; } /* no filter: dust stays crisp */
-  .hero-content { position: absolute; inset: 0; z-index: 2; display: grid; place-content: start center; padding-top: 5vh;
+  .hero-content { position: absolute; inset: 0; z-index: 2; display: grid; place-content: start center; padding-top: calc(5 * var(--vh));
     text-align: center; pointer-events: none; } /* no will-change: a promoted layer rasterizes the SVG soft */
   .hero h1 { line-height: 0; position: relative; isolation: isolate; }
   /* black tint behind the logo: a soft dark pool that calms the busy photo so the white script reads */
@@ -77,39 +79,47 @@
   /* shadow on a wrapper, so it follows the revealed part of the logo instead of being clipped by the mask */
   .hero-logo-wrap { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6))
       drop-shadow(0 6px 22px rgba(0,0,0,.65)) drop-shadow(0 0 48px rgba(0,0,0,.45)); }
-  .hero-badge { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2;
-    width: clamp(56px, 6vw, 96px); height: auto; pointer-events: none;
+  .hero-badge { position: absolute; left: 50%; bottom: calc(10 * var(--vh)); transform: translateX(-50%); z-index: 2;
+    width: clamp(44px, 4.5vw, 72px); height: auto; pointer-events: none;
     opacity: 0; transition: opacity 1.2s; }
   .logo-revealed .hero-badge { opacity: 1; }
-  /* once scrolled up to the top bar it stays there, centred on the 52px buttons (top 24px + 26px) */
-  .hero-badge.is-pinned { position: fixed; top: 50px; bottom: auto; transform: translate(-50%, -50%); z-index: 1000; }
+  /* the badge holds the flat image until sv-logo.js swaps in the 3D silver monogram (same box: the canvas keeps the
+     image's 474:402 shape, the mark drawn where the flat one sat), with the flat one's pink glow kept as a soft halo */
+  .hero-badge img, .hero-badge canvas { display: block; width: 100%; height: auto; }
+  .hero-badge canvas { aspect-ratio: 474 / 402; filter: drop-shadow(0 0 6px rgba(255,190,235,.45)) drop-shadow(0 0 18px rgba(222,59,162,.25)); }
+  /* once scrolled up to the top bar it stays there, a little smaller, with some space above it */
+  .hero-badge.is-pinned { position: fixed; top: 18px; bottom: auto; transform: translateX(-50%); z-index: 1000; opacity: 1; } /* shown even if the page opened below the hero, where the reveal never ran */
   /* invite: full-screen video with the headline bottom-left */
-  .invite { position: relative; height: 100vh; overflow: hidden; display: flex; align-items: flex-end; padding: 0 3vw 8vh; }
+  .invite { position: relative; height: calc(100 * var(--vh)); overflow: hidden; display: flex; align-items: flex-end; padding: 0 3vw calc(8 * var(--vh)); }
   .invite video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .invite video { filter: brightness(.1); } /* the black tint; the effect canvas draws the clear video over it */
   .invite-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .invite-text { position: relative; z-index: 1; }
-  /* top-right actions: smoky plum pills with a gradient rim (deep purple, magenta, a near-white highlight).
-     The rim turns so its highlight points at the cursor: --rim-a is set in the script at the end of the page. */
-  @property --rim-a { syntax: "<angle>"; inherits: false; initial-value: 62deg; }
-  .top-actions { position: fixed; top: 24px; right: 24px; z-index: 1000; display: flex; gap: 12px; }
-  .rim { display: inline-flex; align-items: center; justify-content: center; height: 52px; border: 3px solid transparent;
-    border-radius: 999px; color: #fff; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.35); transition: filter .3s;
-    background:
-      linear-gradient(180deg, #43314c, #3a2a43) padding-box,
-      /* highlight sits at 62deg in the ramp, so starting it at --rim-a - 62deg aims the highlight at --rim-a */
-      conic-gradient(from calc(var(--rim-a) - 62deg), #e15cf2 0deg, #f6c8f9 40deg, #fdf2fe 62deg, #f0b4f6 90deg,
-        #dd52f1 125deg, #a43fc0 160deg, #8a389f 200deg, #6f2d82 250deg, #7a3290 290deg, #b24bd0 330deg, #e15cf2 360deg) border-box; }
+  /* top bar buttons: flat crimson, square, flush to the top and side edges */
+  .top-actions { position: fixed; top: 0; right: 0; z-index: 1000; display: flex; }
+  .rim { display: inline-flex; align-items: center; justify-content: center; height: 52px; border: 0;
+    border-radius: 0; color: #fff; cursor: pointer; transition: filter .3s; background: #dc143c; }
   .rim:hover, .rim:focus-visible { filter: brightness(1.15); }
-  .cta { gap: 19px; padding: 0 25px 0 24px; font: 300 19px/1 "Raleway", sans-serif; letter-spacing: .02em;
-    text-transform: uppercase; text-decoration: none; }
-  .cta svg { width: 19px; height: 21px; display: block; }
+  .cta { font: 300 19px/1 "Raleway", sans-serif; letter-spacing: .02em; text-transform: uppercase; text-decoration: none; --bg: #dc143c; --fg: #fff; }
+  .cta svg, .ev-all svg { width: 19px; height: 21px; display: block; }
+  /* CTA hover: the label rolls up like a cube, showing its underside in swapped colours. The faces paint the
+     colours (--bg/--fg, set per button), the link itself is see-through so the roll shows */
+  .roll { --h: 52px; perspective: 700px; padding: 0; background: transparent; }
+  .roll:hover, .roll:focus-visible { filter: none; z-index: 2; }
+  .roll-cube { position: relative; display: block; height: 100%; transform-style: preserve-3d; transform: translateZ(calc(var(--h) / -2)) rotateX(var(--roll, 0deg));
+    transition: transform .38s cubic-bezier(.16, 1, .3, 1); }
+  .roll:hover .roll-cube, .roll:focus-visible .roll-cube { --roll: 90deg; }
+  .roll-face { display: flex; align-items: center; gap: 19px; height: 100%; padding: 0 25px 0 24px; background: var(--bg); color: var(--fg);
+    backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translateZ(calc(var(--h) / 2)); transition: background .6s, color .6s; }
+  .roll-under { position: absolute; inset: 0; background: var(--fg); color: var(--bg); transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); }
+  @media (prefers-reduced-motion: reduce) { .roll-cube { transition: none; } }
   .search-btn, .menu-btn { width: 52px; padding: 0; font: inherit; }
-  .menu-btn { position: fixed; top: 24px; left: 24px; z-index: 1000; }
+  .menu-btn { position: fixed; top: 0; left: 0; z-index: 1000; }
   .menu-btn svg { width: 20px; height: 20px; display: block; }
-  .search-btn svg { width: 20px; height: 20px; display: block; }
+  .search-btn { background: #fff; }
+  .search-btn svg { width: 20px; height: 20px; display: block; stroke: #dc143c; }
   /* variation switcher: reloads with ?fx= */
-  .fx-switch { position: absolute; bottom: 3vh; right: 3vw; z-index: 1; display: flex; gap: 4px; padding: 4px;
+  .fx-switch { position: absolute; bottom: calc(3 * var(--vh)); right: 3vw; z-index: 1; display: flex; gap: 4px; padding: 4px;
     border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(0,0,0,.4); backdrop-filter: blur(6px); }
   .fx-switch a { padding: 6px 14px; border-radius: 999px; color: #fff; text-decoration: none; font-size: 12px;
     letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
@@ -119,7 +129,7 @@
   .invite h2 span { display: block; }
   .invite-script { font: 400 1.35em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
     display: inline-block; margin-left: .15em; vertical-align: .05em; }
-  .invite p { margin-top: 5vh; font-weight: 500; font-size: clamp(13px, 1.25vw, 18px); line-height: 1.3;
+  .invite p { margin-top: calc(5 * var(--vh)); font-weight: 500; font-size: clamp(13px, 1.25vw, 18px); line-height: 1.3;
     text-transform: uppercase; }
   /* mist seams between sections (seams.js): a zero-height strip on the boundary; its canvas hangs up into the
      section above (--above, set from JS) and --below into the one below, over both, never taking the pointer */
@@ -127,74 +137,316 @@
   .seam canvas { position: absolute; left: 0; top: calc(-1 * var(--above, 0px)); width: 100%;
     height: calc(var(--above, 0px) + var(--below, 2px)); display: block; }
   /* rooftop experiences: white band, script + Bebas heading, three photo cards */
-  .experiences { background: #fff; color: #000; padding: 9vh 1.5vw 6vh; height: 100vh; display: flex; flex-direction: column; }
-  .experiences h2 { display: flex; justify-content: center; align-items: baseline; gap: .12em; margin-bottom: 9vh; /* room for the script's descenders */
-    font: 400 clamp(64px, min(7.8vw, 15vh), 200px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .experiences { background: #fff; color: #000; padding: calc(9 * var(--vh)) 1.5vw calc(6 * var(--vh)); height: calc(100 * var(--vh)); display: flex; flex-direction: column; }
+  .experiences h2 { display: flex; justify-content: center; align-items: baseline; gap: .12em; margin-bottom: calc(9 * var(--vh)); /* room for the script's descenders */
+    font: 400 clamp(64px, min(7.8vw, calc(15 * var(--vh))), 200px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .experiences h2 em { font: 400 1.4em/.5 "filmotype-yale", "Pinyon Script", cursive; text-transform: none; }
   .exp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; flex: 1; min-height: 0; } /* fills what the heading leaves */
   .exp-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
   .exp-card figure { margin: 0; flex: 1; min-height: 0; overflow: hidden; } /* photo takes the card's spare height */
-  .exp-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
-  .exp-card:hover img, .exp-card:focus-visible img { transform: scale(1.04); }
+  .exp-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* rooftop cards have two views (switcher .exp-view): "photos", the parallax/glass-hover cards of cards-fx.js, and
+     "window", where windows.js draws each photo through a 3D arched window (assets/window.glb) on the wall */
+  .experiences[data-view="window"].win-ready .exp-card figure img { visibility: hidden; } /* the 3D window draws the photo */
+  .win-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
+  .experiences[data-view="window"].win-ready .win-gl { display: block; }
+  /* window view: the windows fill the screen's width, each card taking the window's shape (--win-ar, from
+     windows.js); the section grows to fit, and a window is never taller than 88% of the screen */
+  .experiences[data-view="window"].win-ready { height: auto; min-height: calc(100 * var(--vh)); }
+  .experiences[data-view="window"].win-ready .exp-grid { flex: none; justify-content: center; column-gap: 1.5vw;
+    grid-template-columns: repeat(3, minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66)))); }
+  .experiences[data-view="window"].win-ready .exp-card figure { flex: none; aspect-ratio: var(--win-ar, .66); }
+  /* the caption lines up with the window's frame, not the card's edges (padding % is of the card's width) */
+  .experiences[data-view="window"].win-ready .exp-card .row { padding-inline: calc(var(--win-inset, 0) * 100%); }
+  @media (max-width: 760px) {
+    .experiences[data-view="window"].win-ready .exp-grid { grid-template-columns: minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66))); row-gap: 40px; }
+  }
+  .experiences { position: relative; }
+  .exp-view { position: absolute; top: calc(3 * var(--vh)); right: 1.5vw; z-index: 2; font: 400 clamp(18px, 1.25vw, 30px)/1 "Raleway", sans-serif; }
+  .exp-view button { --bg: #ececec; --fg: #000; }
+  @media (max-width: 760px) { .exp-view { position: static; align-self: flex-end; margin-bottom: calc(3 * var(--vh)); font-size: 16px; } }
   .exp-card .row { display: flex; justify-content: space-between; align-items: center; padding-top: 28px;
     font: 400 clamp(22px, 1.4vw, 36px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .exp-card .row span { display: inline-flex; align-items: center; gap: .3em; }
   .exp-card .row svg { width: .6em; height: .6em; }
-  @media (max-width: 760px) { .experiences { height: auto; min-height: 100vh; } .exp-grid { grid-template-columns: 1fr; gap: 40px; }
+  @media (max-width: 760px) { .experiences { height: auto; min-height: calc(100 * var(--vh)); } .exp-grid { grid-template-columns: 1fr; gap: 40px; }
     .exp-card figure { flex: none; aspect-ratio: 3 / 2; } .experiences h2 { flex-wrap: wrap; } }
 
   /* events: black band, Day/Nightlife toggle, script + Bebas heading, poster cards on blurred copies of themselves */
-  .events { background: #000; color: #fff; transition: background .6s, color .6s; padding: 5vh 1.5vw 10vh; display: flex; flex-direction: column; }
+  .events { background: #000; color: #fff; transition: background .6s, color .6s; padding: calc(5 * var(--vh)) 1.5vw calc(10 * var(--vh)); display: flex; flex-direction: column; }
   .ev-head { display: flex; align-items: center; gap: 2.4vw; font: 400 clamp(18px, 1.25vw, 30px)/1 "Raleway", sans-serif; text-transform: uppercase; }
   .ev-toggle { display: flex; }
-  .ev-toggle button { font: 400 .72em/1 "Raleway", sans-serif; text-transform: uppercase; border: 0; padding: .6em .55em; cursor: pointer;
-    background: #fff; color: #000; transition: background .3s, color .3s; }
-  .ev-toggle button[aria-pressed="true"] { background: #e8424f; color: #fff; }
-  .ev-all { margin-left: auto; display: inline-flex; align-items: center; gap: .8em; background: #fff; color: #000; text-decoration: none;
-    padding: 1.1em 1.6em; font-size: .9em; }
-  .ev-all svg { width: .8em; height: .85em; }
-  .events h2 { position: relative; z-index: 1; display: flex; justify-content: center; align-items: baseline; gap: .12em; margin: 14vh 0 10vh; /* room above for the bird; below for the script's descenders */
-    font: 400 clamp(64px, min(11.5vw, 19vh), 260px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; pointer-events: none; }
+  /* the toggle rolls on hover too (.roll); its faces paint --bg/--fg */
+  .ev-toggle button { --h: 2.2em; height: var(--h); font: 400 .72em/1 "Raleway", sans-serif; text-transform: uppercase; border: 0; padding: 0; cursor: pointer;
+    background: transparent; --bg: #fff; --fg: #000; }
+  .ev-toggle button[aria-pressed="true"] { --bg: #e8424f; --fg: #fff; }
+  .ev-toggle .roll-face { padding: 0 .55em; transition: background .3s, color .3s; }
+  .events .ev-all .roll-under { background: #dc143c; color: #fff; } /* All Events turns crimson on hover */
+  /* same box as the top bar's .cta, so every CTA on the site is one size */
+  .ev-all { margin-left: auto; display: inline-flex; --bg: #fff; --fg: #000; text-decoration: none;
+    height: 52px; font: 300 19px/1 "Raleway", sans-serif; letter-spacing: .02em; }
+  .events h2 { position: relative; z-index: 1; display: flex; justify-content: center; align-items: baseline; gap: .12em; margin: calc(14 * var(--vh)) 0 calc(10 * var(--vh)); /* room above for the bird; below for the script's descenders */
+    font: 400 clamp(64px, min(11.5vw, calc(19 * var(--vh))), 260px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; pointer-events: none; }
   .events h2 em { font: 400 1.4em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
   .events h2 em, .events h2 span { transition: color .5s; pointer-events: auto; cursor: pointer; } /* clickable: same as the toggle */
   .events h2 em, .events[data-mode="day"] h2 span { color: #8a8a8a; }
   .events[data-mode="day"] { background: #fff; color: #000; } /* Day: the section turns white */
   .events[data-mode="day"] h2 em { color: #000; }
-  .events[data-mode="day"] .ev-all { background: #000; color: #fff; }
+  .events[data-mode="day"] .ev-all { --bg: #000; --fg: #fff; }
   .events[data-mode="day"] .ev-bg { filter: blur(18px) brightness(1.1) saturate(.8); }
-  .ev-all, .ev-bg { transition: background .6s, color .6s, filter .6s; }
+  .ev-bg { transition: filter .6s; }
+  /* fluid shader background (events-bg.js): the canvas paints the colour, spreading it as ink on each switch */
+  .events { position: relative; isolation: isolate; }
+  .events.gl, .events.gl[data-mode="day"] { background: transparent; transition: color .8s .3s; }
+  .ev-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
   .ev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .ev-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
-  .ev-frame { position: relative; overflow: hidden; height: 60vh; display: flex; }
+  .ev-frame { position: relative; overflow: hidden; height: calc(60 * var(--vh)); display: flex; }
   .ev-bg { position: absolute; inset: 9% 0 0; width: 100%; height: 91%; object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.15); }
   .ev-poster { position: relative; margin: 0 10.5%; background: #fff; color: #000; padding: 0 4% 14px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .ev-date { display: block; text-align: center; font: 400 clamp(44px, min(5.6vw, 9vh), 96px)/1.05 "Bebas Neue", sans-serif; }
+  .ev-date { display: block; text-align: center; font: 400 clamp(44px, min(5.6vw, calc(9 * var(--vh))), 96px)/1.05 "Bebas Neue", sans-serif; }
   .ev-poster figure { margin: 0; overflow: hidden; flex: 1; min-height: 0; }
-  .ev-poster img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
-  .ev-card:hover .ev-poster img, .ev-card:focus-visible .ev-poster img { transform: scale(1.04); }
+  .ev-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ev-meta { display: flex; justify-content: space-between; padding-top: 18px; font: 400 clamp(16px, 1.2vw, 26px)/1 "Bebas Neue", sans-serif; }
+  /* ticket variation (data-cards="ticket", switched in .ev-view): each card as a ticket stub, after a gig ticket:
+     notched at both perforations (masks), duotone photo, details, a sound wave, and a torn-off "Gate Open" stub */
+  .ev-ticket { display: none; --tk: #e8424f; --ink: #141414; --n: 2.4cqw; width: min(100%, calc(48 * var(--vh)), 460px); container-type: inline-size; /* everything inside scales with the ticket's width (cqw) */ margin: 0 auto; color: var(--ink); }
+  .events[data-cards="ticket"] .ev-ticket { display: block; }
+  /* the card's box is the whole grid column, wider than the ticket: only the ticket itself takes the pointer
+     (hover and click still reach the link, as its ancestor) */
+  .events[data-cards="ticket"] .ev-card { pointer-events: none; }
+  .events[data-cards="ticket"] .ev-ticket { pointer-events: auto; }
+  .events[data-cards="ticket"] .ev-frame, .events[data-cards="ticket"] .ev-card > h3 { display: none; }
+  .tk-body { position: relative; background: var(--tk); padding: 4cqw 4.6cqw 3.6cqw; --perf: 21.5cqw;
+    -webkit-mask: radial-gradient(circle var(--n) at 0 var(--perf), #0000 98%, #000), radial-gradient(circle var(--n) at 100% var(--perf), #0000 98%, #000),
+      radial-gradient(circle var(--n) at 0 100%, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 100%, #0000 98%, #000);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .tk-head { height: 15cqw; display: flex; align-items: center; justify-content: space-between; gap: 2.5cqw; }
+  .tk-title { font: 400 7.8cqw/.9 "Bebas Neue", sans-serif; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tk-perf { position: absolute; left: 2.8cqw; right: 2.8cqw; top: calc(var(--perf) - 1.5px); border-top: 3px dotted rgba(0,0,0,.45); }
+  .tk-photo { margin: 6cqw 0 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; }
+  .tk-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tk-info { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cqw; margin: 3.6cqw 0 0; padding-bottom: 2.8cqw; border-bottom: 1.5px dashed rgba(0,0,0,.35); }
+  .tk-info dt, .tk-hall dt { font: 600 max(9px, 2.1cqw)/1 "Raleway", sans-serif; text-transform: uppercase; color: rgba(0,0,0,.6); margin-bottom: 1.4cqw; }
+  .tk-info dd, .tk-hall dd { margin: 0; font: 400 6.4cqw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .tk-info small { display: block; margin-top: 1cqw; font: 500 max(10px, 2.3cqw)/1.2 "Raleway", sans-serif; }
+  .tk-hall { display: flex; align-items: flex-end; justify-content: space-between; gap: 2.5cqw; margin-top: 2.8cqw; }
+  .tk-hall dl { margin: 0; }
+  .tk-hall dd { font-size: 5cqw; }
+  .tk-hall em { font: 400 1.5em/.5 "filmotype-yale", "Pinyon Script", cursive; text-transform: none; }
+  .tk-hall svg { width: 44%; height: 7.8cqw; fill: var(--ink); }
+  /* the stub stays joined (its notches meet the body's into full circles); on hover it tears off along the perforation */
+  .tk-stub { position: relative; background: var(--tk); padding: 4cqw 4.6cqw; text-align: center; transform-origin: 0 0;
+    transition: transform .55s cubic-bezier(.3,1.4,.5,1);
+    -webkit-mask: radial-gradient(circle var(--n) at 0 0, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 0, #0000 98%, #000);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .tk-stub::before { content: ""; position: absolute; left: 2.8cqw; right: 2.8cqw; top: -1.5px; border-top: 3px dotted rgba(0,0,0,.45); }
+  @media (hover: hover) { .ev-card:hover .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); } } /* not on touch: a tap would leave it torn */
+  .ev-card:focus-visible .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); }
+  @media (prefers-reduced-motion: reduce) { .tk-stub { transition: none; } }
+  .tk-stub b { display: block; border: 2px solid var(--ink); padding: 1.4cqw 0 .5cqw; font: 400 9.6cqw/1 "Bebas Neue", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .tk-stub small { display: block; margin-top: 1.8cqw; font: 600 max(10px, 2.3cqw)/1.2 "Raleway", sans-serif; text-transform: uppercase; }
   .ev-card h3 { margin: 22px 0 0; font: 400 clamp(22px, 1.75vw, 40px)/1.05 "Bebas Neue", sans-serif; text-transform: uppercase; }
-  @media (max-width: 760px) { .events { height: auto; min-height: 100vh; } .ev-frame { height: auto; } .ev-poster figure { flex: none; aspect-ratio: 4 / 5; } .ev-grid { grid-template-columns: 1fr; gap: 48px; } .ev-head { flex-wrap: wrap; } .events h2 { flex-wrap: wrap; } }
+  @media (max-width: 760px) { .events { height: auto; min-height: calc(100 * var(--vh)); } .ev-frame { height: auto; } .ev-poster figure { flex: none; aspect-ratio: 4 / 5; } .ev-grid { grid-template-columns: 1fr; gap: 48px; } .ev-head { flex-wrap: wrap; } .events h2 { flex-wrap: wrap; } }
 
   /* after work: dimmed video behind a Bebas + script heading, four white polaroid cards */
-  .afterwork { position: relative; overflow: hidden; color: #fff; height: 100vh; padding: 3.5vh 1.5vw 5vh; isolation: isolate; display: flex; flex-direction: column; }
+  .afterwork { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); padding: calc(3.5 * var(--vh)) 1.5vw calc(5 * var(--vh)); isolation: isolate; display: flex; flex-direction: column; }
   .afterwork > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-  .afterwork::before { content: ""; position: absolute; inset: 0; background: rgba(40, 40, 40, .55); z-index: -1; }
-  .afterwork .ev-all { background: #000; color: #fff; }
-  .afterwork h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: 6vh 0 8vh;
-    font: 400 clamp(64px, min(8.5vw, 15vh), 220px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .afterwork::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .62); z-index: -1; }
+  .afterwork .ev-all { --bg: #000; --fg: #fff; }
+  .afterwork h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: calc(6 * var(--vh)) 0 calc(8 * var(--vh));
+    font: 400 clamp(64px, min(8.5vw, calc(15 * var(--vh))), 220px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .afterwork h2 em { font: 400 1.45em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
-  .aw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 4.8vw; flex: 1; min-height: 0; }
+  .aw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 4.8vw; flex: 1; min-height: 0;
+    grid-template-rows: minmax(0, auto); align-content: center; } /* cards stop at the photo ratio below, but still shrink on short screens */
   .aw-card { background: #fff; color: #000; text-decoration: none; padding: 20px 20px 22px; display: flex; flex-direction: column; min-height: 0; }
-  .aw-card figure { margin: 0; overflow: hidden; flex: 1; min-height: 0; }
-  .aw-card img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
-  .aw-card:hover img, .aw-card:focus-visible img { transform: scale(1.04); }
+  .aw-card figure { margin: 0; overflow: hidden; flex: 0 1 auto; min-height: 0; aspect-ratio: 505 / 555; }
+  .aw-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .aw-card h3 { margin: 24px 0 10px; font: 400 clamp(26px, 2.3vw, 52px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .aw-card p { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 1em;
     font: 500 clamp(11px, .75vw, 16px)/1.2 "Raleway", sans-serif; text-transform: uppercase; }
   .aw-card p svg { flex: none; width: 1em; height: 1em; }
-  @media (max-width: 1000px) { .afterwork { height: auto; min-height: 100vh; } .aw-card figure { flex: none; aspect-ratio: 505 / 555; } .aw-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 1000px) { .afterwork { height: auto; min-height: calc(100 * var(--vh)); } .aw-card figure { flex: none; aspect-ratio: 505 / 555; } .aw-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 600px) { .aw-grid { grid-template-columns: 1fr; margin: 0; } }
+
+  /* plan your event: red marquee band on top, black-and-white photo behind, four polaroid cards (reuses .aw-grid/.aw-card) */
+  .plan { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); isolation: isolate; display: flex; flex-direction: column; padding-bottom: calc(5 * var(--vh)); }
+  .plan > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; filter: grayscale(1) brightness(.45) contrast(1.15);
+    transform: translate3d(0, var(--py, 0px), 0) scale(1.18); will-change: transform; } /* parallax: --py set on scroll; the strips stay put over it */
+  .marquee { background: #e8424f; overflow-x: clip; height: 52px; display: flex; align-items: center; } /* clip, not hidden: the script may rise above the strip */
+  /* splitter between After Work and Plan Your Event: two tilted strips laid over the boundary (height 0, above both
+     sections), soft shadows, moving at different speeds on scroll (--py, set below); the back one runs the other way */
+  .splitter { position: relative; height: 0; z-index: 5; pointer-events: none; overflow-x: clip; } /* strips are 120vw: no sideways scroll */
+  /* the boundary itself is cut on the front strip's slope (--cut: rise of a -3deg line across the screen): After Work's
+     bottom is clipped along it and Plan is pulled up underneath, so no straight edge shows; the strip's centre line
+     runs exactly along the cut */
+  :root { --cut: 5.24vw; } /* 100vw * tan(3deg) */
+  .afterwork { z-index: 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 100%); padding-bottom: calc(calc(5 * var(--vh)) + var(--cut)); } /* cards clear the cut */
+  .plan { margin-top: calc(-1 * var(--cut)); }
+  .splitter .marquee { position: absolute; left: -10vw; width: 120vw; top: calc(-26px - var(--cut) / 2); box-shadow: 0 14px 34px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.25);
+    transform: rotate(var(--tilt)); --tilt: -3deg; }
+  .splitter .marquee--back { --tilt: -5.5deg; background: #c4303d; }
+  .marquee-track--rev { animation-direction: reverse; }
+  .marquee-track { display: flex; flex: none; animation: marquee 40s linear infinite; }
+  .marquee-track span { flex: none; display: flex; align-items: center; gap: 48px; padding-right: 48px; white-space: nowrap; }
+  .marquee b { font: 400 17px/1 "Bebas Neue", sans-serif; letter-spacing: .01em; }
+  .marquee b i { font: 400 3.4em/1 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; margin-left: -.05em; vertical-align: -.2em; }
+  .marquee small { font: 400 15px/1 "Raleway", sans-serif; text-transform: uppercase; }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+  .plan h2, .fame h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: calc(13 * var(--vh)) 0 calc(9 * var(--vh));
+    font: 400 clamp(64px, min(8.5vw, calc(15 * var(--vh))), 220px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .plan h2 em, .fame h2 em { font: 400 1.45em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
+  .plan .aw-grid { margin: 0 6.3vw; }
+  @media (max-width: 1000px) { .plan { height: auto; min-height: calc(100 * var(--vh)); } }
+
+  /* hall of fame: full-bleed dimmed photo, heading low, thumbnails that switch the photo */
+  .fame { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); isolation: isolate; display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center; padding-bottom: calc(3.6 * var(--vh)); }
+  /* carousel: the next photo wipes in from the right over the last (clip-path), settling from a slight zoom */
+  .fame-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -4;
+    clip-path: inset(0 0 0 100%); transform: scale(1.12); }
+  .fame-bg.was { z-index: -3; clip-path: inset(0); transform: scale(1); } /* the one being covered stays put underneath */
+  .fame-bg.on { z-index: -2; clip-path: inset(0); transform: scale(1);
+    transition: clip-path 1.2s cubic-bezier(.77, 0, .18, 1), transform 1.8s cubic-bezier(.22, 1, .36, 1); }
+  @media (prefers-reduced-motion: reduce) { .fame-bg.on { transition: none; } }
+  .fame::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .42); z-index: -1; }
+  /* layout off the 1469px-wide reference: widths in vw, heights in vh */
+  .fame-top { position: absolute; top: calc(4.8 * var(--vh)); left: 50%; transform: translateX(-50%); margin: 0; text-align: center;
+    font: 400 max(9px, .62vw)/1.25 "Raleway", sans-serif; }
+  .fame-star { position: absolute; top: calc(5.3 * var(--vh)); width: max(10px, .85vw); transform: translateX(-50%); }
+  .fame-star svg { display: block; width: 100%; height: auto; }
+  .fame-mark { position: absolute; top: calc(27 * var(--vh)); left: 50%; width: max(28px, 2.4vw); transform: translateX(-50%); }
+  .fame-ring { position: absolute; left: 30vw; top: calc(38.4 * var(--vh)); width: 52.4vw; height: calc(34 * var(--vh)); color: rgba(255, 255, 255, .28); pointer-events: none; }
+  .fame-head { position: relative; display: inline-block; }
+  .fame .fame-meta { display: flex; justify-content: space-between; margin: 0 0 .4vw .1vw; font: 400 2.9vw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .fame .fame-head h2 { display: block; margin: 0; font: 400 10.9vw/.8 "Bebas Neue", sans-serif; text-transform: uppercase; white-space: nowrap; }
+  /* the script word swings over "of" with a dark keyline, so it cuts through it */
+  .fame .fame-head h2 em { display: inline; margin-left: -.45em; font: 400 1.85em/0 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
+    vertical-align: -.03em; /* inline with no line height: the tall script doesn't push the date line up */ -webkit-text-stroke: .012em rgba(0, 0, 0, .55); paint-order: stroke fill; }
+  .fame-thumbs { display: flex; gap: 1.56vw; margin-top: calc(3.4 * var(--vh)); }
+  .fame-thumbs button { width: 14.1vw; aspect-ratio: 207 / 138; padding: 0; border: 0; border-radius: 0; overflow: hidden; cursor: pointer; background: none;
+    opacity: .82; outline: 1px solid transparent; outline-offset: 3px; transition: opacity .3s, outline-color .3s; }
+  .fame-thumbs button:hover, .fame-thumbs button:focus-visible { opacity: 1; }
+  .fame-thumbs button[aria-pressed="true"] { opacity: 1; outline-color: rgba(255, 255, 255, .7); }
+  .fame-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .fame-foot { align-self: stretch; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-top: calc(4.7 * var(--vh)); padding: 0 3.9vw;
+    font: 400 max(10px, .82vw)/1 "Raleway", sans-serif; }
+  .fame-foot p { margin: 0; max-width: 8.6vw; min-width: 90px; }
+  .fame-foot p:last-child { justify-self: end; text-align: right; }
+  .fame-foot .fame-blurb { max-width: 33vw; text-align: center; text-transform: uppercase; }
+  @media (max-width: 700px) {
+    .fame-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); width: 92vw; gap: 2vw; }
+    .fame-thumbs button { width: auto; }
+    .fame-foot > p:not(.fame-blurb), .fame-star, .fame-ring { display: none; }
+    .fame-foot { grid-template-columns: 1fr; }
+    .fame-foot .fame-blurb { max-width: none; }
+    .fame .fame-meta { font-size: 5vw; }
+    .fame .fame-head h2 { font-size: 15vw; }
+  }
+  /* card photos (cards-fx.js): scaled up a little so the scroll parallax (--py) never shows an edge; the hover
+     glass canvas sits over the photo */
+  .card-photo { position: relative; }
+  .card-photo img { transform: translate3d(0, var(--py, 0px), 0) scale(1.18); will-change: transform; }
+  .card-glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  /* outro: contact, reel and footer are stacked layers. Each sticks once its bottom reaches the screen's bottom and
+     the next slides over it, while it sinks back (--cover, 0..1, set by the outro script) and dims */
+  .outro { position: relative; isolation: isolate; }
+  .layer { position: sticky; top: 0; overflow: hidden; background: #000; }
+  .layer::after { content: ""; position: absolute; inset: 0; background: #000; opacity: calc(var(--cover, 0) * .7); pointer-events: none; z-index: 3; }
+  .layer-in { transform: translate3d(0, calc(var(--cover, 0) * -14 * var(--vh)), 0) scale(calc(1 - var(--cover, 0) * .04)); transform-origin: 50% 100%; will-change: transform; }
+
+  .contact .layer-in { padding: calc(11 * var(--vh)) 1.5vw calc(9 * var(--vh)); }
+  .contact h2 { margin: 0; font: 400 clamp(64px, 11.2vw, 216px)/.86 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .contact h2 em { display: block; font: 400 1.05em/1.05 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; margin-left: .02em;
+    transform: translate3d(0, calc((1 - var(--enter, 1)) * calc(6 * var(--vh))), 0); } /* the script trails the title in */
+  .contact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; border-top: 1px solid #fff; margin-top: calc(6 * var(--vh)); padding-top: calc(2.4 * var(--vh)); }
+  .contact h3 { margin: 0 0 calc(1.6 * var(--vh)); font: 400 clamp(22px, 1.6vw, 30px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .contact p { margin: 0 0 calc(4 * var(--vh)); font: 400 clamp(16px, 1.1vw, 21px)/1.3 "Raleway", sans-serif; }
+  .contact p a { color: inherit; text-decoration: none; }
+  .contact p a:hover { text-decoration: underline; }
+  .contact iframe { display: block; width: min(100%, 570px); aspect-ratio: 570 / 560; border: 0; filter: grayscale(.15); }
+  .contact form { display: flex; flex-direction: column; }
+  .contact label { display: block; border-bottom: 1px solid #fff; margin-bottom: calc(1.4 * var(--vh)); }
+  .contact label span { display: block; font: 400 clamp(26px, 2vw, 38px)/1.2 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .contact input, .contact textarea { width: 100%; background: none; border: 0; color: #fff; font: 400 18px/1.4 "Raleway", sans-serif; padding: 4px 0 8px; outline: none; resize: vertical; }
+  .contact textarea { min-height: 70px; }
+  .contact label:focus-within { border-color: #dc143c; }
+  .contact button[type="submit"] { margin-top: calc(1.2 * var(--vh)); height: 46px; border: 0; background: #fff; color: #000; font: 400 clamp(18px, 1.3vw, 26px)/1 "Raleway", sans-serif;
+    cursor: pointer; transition: background .3s, color .3s; }
+  .contact button[type="submit"]:hover, .contact button[type="submit"]:focus-visible { background: #dc143c; color: #fff; }
+  .contact .sent { margin: calc(1.4 * var(--vh)) 0 0; font-size: 15px; opacity: .8; }
+
+  .reel { height: calc(100 * var(--vh)); }
+  .reel .layer-in { position: absolute; inset: 0; overflow: hidden; }
+  .reel video { position: absolute; inset: calc(-8 * var(--vh)) 0; width: 100%; height: calc(100% + calc(16 * var(--vh))); object-fit: cover;
+    transform: translate3d(0, calc((1 - var(--enter, 1)) * calc(8 * var(--vh))), 0); } /* drifts as it comes up, so the contact seems to lift off it */
+  .reel::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(#000 0, transparent 22%); opacity: .6; pointer-events: none; }
+
+  .foot { position: relative; padding: 3.4vw 2.7vw 0 2.5vw; overflow: visible; z-index: 2; } /* last layer: scrolls, and its tags hang over the reel */
+  .foot-deco { position: absolute; inset: 0; overflow: hidden; color: #fff; opacity: .08; pointer-events: none; }
+  .foot-deco svg { position: absolute; left: 29.9vw; top: -10.6vw; width: 40.4vw; height: auto; transform: translate3d(0, calc((1 - var(--enter, 1)) * calc(14 * var(--vh))), 0); }
+  .foot-tags { position: absolute; right: 6vw; top: 0; display: grid; justify-items: start; z-index: 4;
+    transform: translate3d(0, calc(-62% + (1 - var(--enter, 1)) * calc(18 * var(--vh))), 0); } /* the pair rises together as the footer comes up */
+  .foot-tag { display: block; background: #fff; color: #000; border-radius: 16px; padding: 22px 26px 18px; text-decoration: none; width: max-content;
+    font: 400 clamp(40px, 4.6vw, 88px)/.88 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .foot-tag small { display: block; margin-top: 12px; font: 500 clamp(13px, 1vw, 18px)/1 "Raleway", sans-serif; }
+  .foot-tag-last { display: flex; align-items: center; justify-content: space-between; }
+  .foot-tag-last svg { width: .5em; height: .55em; flex: none; }
+  .foot-tag:nth-child(2) { margin: -.17em 0 0 1.55em; } /* overlaps the first card's bottom, offset right */
+  /* one grid: logo | title | button over kind | address | links, so the address lines up under the title */
+  .foot-main { position: relative; display: grid; grid-template-columns: 21.9vw 1fr auto; grid-template-rows: 18.6vw auto; align-items: start; padding-bottom: 2.2vw; } /* row 1 is a fixed band: the logo and script may hang over it */
+  /* the hero's 3D badge docks here (footer-logo script); the badge draws its mark at 70% of its width, so the box is
+     wider than the mark and nudged left/up to put the mark itself on the margin */
+  .foot-logo { display: block; width: 24.3vw; aspect-ratio: 474 / 402; margin: -3.85vw 0 0 -3.75vw; }
+  .foot-title { margin: 2.4vw 0 0; font: 400 6.65vw/.84 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  /* the script runs over the caps with a black keyline, so it cuts through them like in print */
+  .foot-title em { display: block; margin: -.38em 0 0 -.02em; font: 400 2.1em/.9 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
+    -webkit-text-stroke: .018em #000; paint-order: stroke fill; }
+  .foot-book { align-self: start; justify-self: start; margin-top: 10.6vw; } /* the site's standard CTA (.rim .cta .roll) */
+  .foot-kind { margin: 0; align-self: end; font: 500 2.6vw/.94 "Raleway", sans-serif; text-transform: uppercase; }
+  .foot-addr { margin: 0; align-self: end; font: 500 max(11px, .9vw)/1.27 "Raleway", sans-serif; }
+  .foot-main a:not(.cta) { color: inherit; text-decoration: none; }
+  .foot-main nav { align-self: end; display: flex; gap: 2.5vw; margin-bottom: .1vw; font: 400 max(12px, .95vw)/1 "Raleway", sans-serif; }
+  .foot-main nav a:hover, .foot-main nav a:focus-visible { color: #dc143c; }
+
+  /* wristbands: three overlapping bands, the middle one in front; their lettering slides sideways with the scroll
+     (each at its own speed) and settles at the page's end */
+  .bands { position: relative; height: 13.5vw; margin: 0 -2.7vw 0 -2.5vw; overflow: hidden; }
+  .band { position: absolute; left: 0; width: 100vw; height: 4.85vw; display: flex; background: #f07261; color: #000;
+    box-shadow: 0 -4px 14px rgba(0,0,0,.3); transform: rotate(var(--tilt)); }
+  .band:nth-child(1) { --tilt: -2.7deg; --run: -14; top: 4.9vw; background: #ea6b5f; transform-origin: 0 0; } /* rises from behind the front band */
+  .band:nth-child(2) { --tilt: 0deg; --run: 10; top: 4.9vw; z-index: 2; }
+  .band:nth-child(3) { --tilt: .25deg; --run: -6; top: 9vw; }
+  /* each band shows exactly one line, end to end; the track holds three, the middle one at rest, so sliding with
+     the scroll brings in the next copy instead of a gap or a half-cut mark */
+  .band-track { display: flex; width: 300%; height: 100%; transform: translate3d(calc(-100% / 3 + (1 - var(--enter, 1)) * var(--run) * 1vw), 0, 0); }
+  .band-unit { flex: 0 0 calc(100% / 3); display: flex; align-items: center; justify-content: space-between; padding: 0 1.4vw 0 1.2vw; }
+  .band-end { flex: none; width: 6.2vw; position: relative; background: #f2f0ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 3 20 11 40 3' fill='none' stroke='%23aaa' stroke-width='1'/%3E%3C/svg%3E") center / 100% 14px; }
+  .band-end b { position: absolute; left: 30%; top: 50%; transform: translateY(-50%) rotate(90deg); font: 400 13px/1 "Raleway", sans-serif; color: #333; }
+  .band-run { flex: 1; min-width: 0; overflow-x: clip; white-space: nowrap; font: 400 4.85vw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .band-run i { font: 400 1.25em/1 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; margin-left: -.15em; }
+  .band-run svg { flex: none; width: .45em; height: .5em; }
+  .band-run img { flex: none; height: .9em; filter: brightness(0); }
+  @media (max-width: 900px) {
+    .contact-grid { grid-template-columns: 1fr; gap: calc(4 * var(--vh)); }
+    .foot { padding-top: 14vw; }
+    .foot-main { grid-template-columns: 1fr; grid-template-rows: none; row-gap: calc(4 * var(--vh)); }
+    .foot-logo { width: 52vw; }
+    .foot-title { font-size: 14vw; margin: 0; }
+    .foot-book { margin: 0; }
+    .foot-kind { font-size: 7vw; }
+    .foot-main nav { flex-wrap: wrap; gap: 4vw; }
+    .foot-tags { right: 4vw; }
+    .foot-tag { font-size: 36px; border-radius: 12px; padding: 14px 16px 12px; }
+    /* one full line per band still: slimmer ends, lettering sized to fit between them */
+    .bands { height: 20vw; }
+    .band { height: 6.6vw; }
+    .band:nth-child(1), .band:nth-child(2) { top: 6vw; } .band:nth-child(3) { top: 12.2vw; }
+    .band-end { width: 8vw; }
+    .band-run { font-size: 4.6vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { .layer-in, .reel video, .foot-deco svg, .contact h2 em { transform: none; } .band-track { transform: translateX(-33.333%); } .foot-tags { transform: translateY(-62%); } }
 </style>
 <link rel="stylesheet" href="assets/lenis.css">
 </head>
@@ -203,7 +455,7 @@
 <button class="rim menu-btn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div class="top-actions">
   <button class="rim search-btn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
-  <a class="rim cta" href="#">Weekly Events<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="#fff" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></a>
+  <a class="rim cta roll" href="#"><span class="roll-cube"><span class="roll-face">Weekly Events<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span><span class="roll-face roll-under" aria-hidden="true">Weekly Events<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span></span></a>
 </div>
 
 <section class="hero" id="hero">
@@ -218,7 +470,7 @@
   <div class="hero-content" id="heroContent">
     <h1><span class="hero-logo-wrap"><img class="hero-logo" src="assets/logo.svg" alt="Somewhere Nowhere — Lounge | Nightclub | Rooftop Pool"></span></h1>
   </div>
-  <img class="hero-badge" src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt="">
+  <span class="hero-badge"><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span>
 </section>
 
 <section class="invite" id="invite">
@@ -237,7 +489,10 @@
 </section>
 
 <div class="seam" id="seamInviteRooftop" aria-hidden="true"></div>
-<section class="experiences">
+<section class="experiences" data-view="photos">
+  <div class="ev-toggle exp-view" role="group" aria-label="Card style">
+    <button class="roll" type="button" data-view="photos" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Photos</span><span class="roll-face roll-under" aria-hidden="true">Photos</span></span></button><button class="roll" type="button" data-view="window" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Windows</span><span class="roll-face roll-under" aria-hidden="true">Windows</span></span></button>
+  </div>
   <h2><em>Rooftop</em> Experiences</h2>
   <div class="exp-grid">
     <a class="exp-card" href="#">
@@ -255,13 +510,16 @@
   </div>
 </section>
 
-<section class="events" id="events" data-mode="nightlife">
+<section class="events" id="events" data-mode="nightlife" data-cards="poster">
   <div class="ev-head">
     Events
     <div class="ev-toggle" role="group" aria-label="Show">
-      <button type="button" data-mode="day" aria-pressed="false">Day</button><button type="button" data-mode="nightlife" aria-pressed="true">Nightlife</button>
+      <button class="roll" type="button" data-mode="day" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Day</span><span class="roll-face roll-under" aria-hidden="true">Day</span></span></button><button class="roll" type="button" data-mode="nightlife" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Nightlife</span><span class="roll-face roll-under" aria-hidden="true">Nightlife</span></span></button>
     </div>
-    <a class="ev-all" href="#"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</a>
+    <div class="ev-toggle ev-view" role="group" aria-label="Card style">
+      <button class="roll" type="button" data-cards="poster" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Poster</span><span class="roll-face roll-under" aria-hidden="true">Poster</span></span></button><button class="roll" type="button" data-cards="ticket" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Ticket</span><span class="roll-face roll-under" aria-hidden="true">Ticket</span></span></button>
+    </div>
+    <a class="ev-all roll" href="#"><span class="roll-cube"><span class="roll-face"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</span><span class="roll-face roll-under" aria-hidden="true"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</span></span></a>
   </div>
   <h2><em>Day</em> <span>&amp; Nightlife</span></h2>
   <div class="ev-grid">
@@ -307,7 +565,7 @@
   </video>
   <div class="ev-head">
     Events
-    <a class="ev-all" href="#"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</a>
+    <a class="ev-all roll" href="#"><span class="roll-cube"><span class="roll-face"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</span><span class="roll-face roll-under" aria-hidden="true"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</span></span></a>
   </div>
   <h2><span>After</span> <em>Work</em></h2>
   <div class="aw-grid">
@@ -334,14 +592,228 @@
     </a>
   </div>
 </section>
+<div class="splitter" aria-label="Escape from Reality, SN NYC, 112 W 25th St">
+  <div class="marquee marquee--back" aria-hidden="true"><div class="marquee-track marquee-track--rev">
+      <span><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b></span>
+      <span><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b></span>
+    </div></div>
+  <div class="marquee" aria-hidden="true"><div class="marquee-track">
+      <span><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b></span>
+      <span><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b><small>SN NYC. IP112 W 25th St</small><b>Escape from<i>Reality</i></b></span>
+    </div></div>
+</div>
+<section class="plan" id="plan">
+  <!-- shortcut: background and card photos are stand-ins from assets; swap in the champagne tower and event shots -->
+  <img src="assets/68ca36c51210157235b7da9b_events-bg.avif" alt="" loading="lazy">
+  <h2><span>Plan Your</span> <em>Event</em></h2>
+  <div class="aw-grid">
+    <a class="aw-card" href="#">
+      <figure><img src="assets/68ca31b5d1fbf927412bdb80_vibe-bg.avif" alt="Corporate event at Somewhere Nowhere" loading="lazy"></figure>
+      <h3>Corporate Events</h3>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Social gathering on the rooftop" loading="lazy"></figure>
+      <h3>Social Gathering</h3>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/68bebdb86e6a475677c6ee02_s2-bg.avif" alt="Engagement celebration" loading="lazy"></figure>
+      <h3>Engagements &amp; Proposals</h3>
+    </a>
+    <a class="aw-card" href="#">
+      <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Brand and product launch" loading="lazy"></figure>
+      <h3>Brand &amp; Product Launch</h3>
+    </a>
+  </div>
+</section>
+<section class="fame" id="fame">
+  <!-- shortcut: stand-in photos and copy; swap in the Hall of Fame shots and the night's details -->
+  <img class="fame-bg on" src="assets/68ca31b5d1fbf927412bdb80_vibe-bg.avif" alt="">
+  <img class="fame-bg" src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="">
+  <img class="fame-bg" src="assets/68bebdb86e6a475677c6ee02_s2-bg.avif" alt="">
+  <img class="fame-bg" src="assets/68bebdb6f2096c075cfc5767_s3-bg.avif" alt="">
+  <img class="fame-bg" src="assets/686260aef43c3164c151821f_MAR24_VCO_EVENT007.avif" alt="">
+  <img class="fame-bg" src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="">
+  <p class="fame-top">On Friday, February 28th, Forest Down<br>Under presents</p>
+  <span class="fame-star" style="left: 23.6vw"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span><span class="fame-star" style="left: 76.7vw"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span>
+  <img class="fame-mark" src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt="">
+  <svg class="fame-ring" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="400" cy="150" rx="398" ry="148" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
+  <div class="fame-head">
+    <p class="fame-meta"><span>26.02</span><span>Gotham Jazz</span></p>
+    <h2><span>Hall of</span><em>Fame</em></h2>
+  </div>
+  <div class="fame-thumbs" role="group" aria-label="Photos">
+    <button type="button" aria-pressed="true" aria-label="Photo 1"><img src="assets/68ca31b5d1fbf927412bdb80_vibe-bg.avif" alt="" loading="lazy"></button>
+    <button type="button" aria-pressed="false" aria-label="Photo 2"><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="" loading="lazy"></button>
+    <button type="button" aria-pressed="false" aria-label="Photo 3"><img src="assets/68bebdb86e6a475677c6ee02_s2-bg.avif" alt="" loading="lazy"></button>
+    <button type="button" aria-pressed="false" aria-label="Photo 4"><img src="assets/68bebdb6f2096c075cfc5767_s3-bg.avif" alt="" loading="lazy"></button>
+    <button type="button" aria-pressed="false" aria-label="Photo 5"><img src="assets/686260aef43c3164c151821f_MAR24_VCO_EVENT007.avif" alt="" loading="lazy"></button>
+    <button type="button" aria-pressed="false" aria-label="Photo 6"><img src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="" loading="lazy"></button>
+  </div>
+  <div class="fame-foot">
+    <p>On Friday, February 28th, Forest Down Under presents</p>
+    <p class="fame-blurb">On Friday, February 28th, Forest Down Under presents Shortkutz B2B Luchini (Afro House set) at Somewhere Nowhere NYC.</p>
+    <p>On Friday, February 28th, Forest Down Under presents</p>
+  </div>
+</section>
+<div class="outro">
+<section class="contact layer" id="contact">
+  <div class="layer-in">
+    <h2>Get in touch <em>With Us</em></h2>
+    <div class="contact-grid">
+      <div>
+        <h3>Address</h3>
+        <iframe title="Map: 112 W 25th St, New York" src="https://maps.google.com/maps?q=112%20W%2025th%20St%2C%20New%20York%2C%20NY%2010001&amp;z=16&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div>
+        <h3>Hours of operation</h3>
+        <p>WED: 5 PM – 1 AM<br>THU: 5 PM – 11 PM<br>FRI – SUN: 5 PM – 4 AM</p>
+        <h3>Phone</h3><p><a href="tel:+12124047969">212-404-7969</a></p>
+        <h3>Email</h3><p><a href="mailto:info@elgruposn.com">info@elgruposn.com</a></p>
+        <h3>Special events</h3><p><a href="mailto:events@elgruposn.com">events@elgruposn.com</a></p>
+        <h3>Lost &amp; found</h3><p><a href="mailto:lostbutfound@elgruposn.com">lostbutfound@elgruposn.com</a></p>
+      </div>
+      <form class="contact-form">
+        <h3>Contact us</h3>
+        <label><span>Name</span><input name="name" autocomplete="name" required></label>
+        <label><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+        <label><span>Message</span><textarea name="message" rows="3" required></textarea></label>
+        <button type="submit">Submit</button>
+      </form>
+    </div>
+  </div>
+</section>
+<section class="reel layer" aria-label="Nights at SN NYC">
+  <div class="layer-in">
+    <video autoplay muted loop playsinline preload="metadata" poster="assets/6825b61f018bf9f72656c41d_1e65b68bce3bcc559952403c9c28738074b9c4ca-poster-00001.jpg">
+      <source src="assets/6825b61f018bf9f72656c41d_1e65b68bce3bcc559952403c9c28738074b9c4ca-transcode.webm" type="video/webm">
+      <source src="assets/6825b61f018bf9f72656c41d_1e65b68bce3bcc559952403c9c28738074b9c4ca-transcode.mp4" type="video/mp4">
+    </video>
+  </div>
+</section>
+<footer class="foot layer">
+  <div class="foot-deco" aria-hidden="true"><svg viewBox="0 0 640 300"><ellipse cx="320" cy="150" rx="316" ry="146" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M320 10C326 95 352 135 430 150C352 165 326 205 320 290C314 205 288 165 210 150C288 135 314 95 320 10Z"/></svg></div>
+  <div class="foot-tags">
+    <a class="foot-tag" href="#plan">Private<br>Events<small>Inquire here → SN NYC</small></a>
+    <a class="foot-tag" href="#afterwork">Martini<br>– Power<br><span class="foot-tag-last">Hour<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span><small>5 - 8 PM → SN NYC</small></a>
+  </div>
+  <div class="foot-main">
+    <span class="foot-logo" role="img" aria-label="SV"></span>
+    <h2 class="foot-title">Escape from <em>Reality</em></h2>
+    <a class="foot-book rim cta roll" href="#events"><span class="roll-cube"><span class="roll-face">Book Now<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span><span class="roll-face roll-under" aria-hidden="true">Book Now<svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span></span></a>
+    <p class="foot-kind">Lounge |<br>Nightclub |<br>Rooftop Pool</p>
+    <p class="foot-addr">112 W 25 TH ST, NY 10001 |<br><a href="tel:+12124047969">212-404-7969</a><br>© 2024. This is a property of El Grupo SN</p>
+    <nav aria-label="Footer"><a href="#contact">Contact Us</a><a href="#">About Us</a><a href="#">Careers</a><a href="#">Press &amp; News</a><a href="#">FAQ</a></nav>
+  </div>
+  <div class="bands" aria-hidden="true">
+    <div class="band"><span class="band-end"><b></b></span><span class="band-run"><span class="band-track"><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span></span></span><span class="band-end"></span></div>
+    <div class="band"><span class="band-end"><b>023746</b></span><span class="band-run"><span class="band-track"><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span></span></span><span class="band-end"></span></div>
+    <div class="band"><span class="band-end"><b>3746</b></span><span class="band-run"><span class="band-track"><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span><span class="band-unit"><span>Out of<i>This World</i></span><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg><span>SN NYC. IP112 W 25th St</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg><img src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt=""></span></span></span><span class="band-end"></span></div>
+  </div>
+</footer>
+</div>
+<script>
+  // outro layers: each one but the last sticks with its bottom on the screen's bottom (so a tall one is read
+  // through first), and gets --cover as the next slides over it; every layer gets --enter (0 as its top reaches
+  // the screen's bottom, 1 at the top) for the parallax bits inside it
+  (() => {
+    const layers = [...document.querySelectorAll(".outro > .layer")];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+    const stick = () => layers.slice(0, -1).forEach((l) => { // the last one (footer) just scrolls
+      l.style.top = Math.min(0, innerHeight - l.offsetHeight) + "px"; });
+    const update = () => {
+      if (still) return;
+      const tops = layers.map((l) => l.getBoundingClientRect().top);
+      layers.forEach((l, i) => {
+        if (i < layers.length - 1) l.style.setProperty("--cover", clamp((innerHeight - tops[i + 1]) / innerHeight).toFixed(3));
+        l.style.setProperty("--enter", clamp((innerHeight - tops[i]) / Math.min(innerHeight, l.offsetHeight)).toFixed(3));
+      });
+    };
+    new ResizeObserver(() => { stick(); update(); }).observe(document.querySelector(".outro"));
+    addEventListener("scroll", update, { passive: true });
+    // no mail server here: the form opens the visitor's mail app, addressed to the venue
+    document.querySelector(".contact-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      location.href = `mailto:info@elgruposn.com?subject=${encodeURIComponent("Enquiry from " + f.get("name"))}`
+        + `&body=${encodeURIComponent(f.get("message") + "\n\n" + f.get("name") + " <" + f.get("email") + ">")}`;
+    });
+  })();
+</script>
+<script>
+  // Plan Your Event: its photo drifts against the scroll, so the strips on the boundary seem to float over it
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const plan = document.getElementById("plan"), photo = plan.querySelector(":scope > img");
+    const update = () => {
+      const r = plan.getBoundingClientRect(), k = (r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2 + r.height / 2); // -1..1
+      photo.style.setProperty("--py", `${(-k * 0.08 * r.height).toFixed(1)}px`);
+    };
+    addEventListener("scroll", update, { passive: true }); update();
+  }
+</script>
+<script>
+  // rooftop view switcher: photos (default) or windows
+  document.querySelectorAll(".exp-view button").forEach((b, _, all) => b.addEventListener("click", () => {
+    all.forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.querySelector(".experiences").dataset.view = b.dataset.view;
+  }));
+</script>
+<script>
+  // Hall of Fame carousel: every 3s the next photo wipes in (CSS .on/.was); a thumbnail jumps to its photo and restarts the wait
+  {
+    const fame = document.getElementById("fame"), imgs = [...fame.querySelectorAll(".fame-bg")], thumbs = [...fame.querySelectorAll(".fame-thumbs button")];
+    let cur = 0, timer = 0, visible = false;
+    const show = (i) => {
+      if (i === cur) return;
+      imgs.forEach((img, j) => { img.classList.toggle("was", j === cur); img.classList.toggle("on", j === i); });
+      thumbs.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+      cur = i;
+    };
+    const restart = () => { clearInterval(timer); if (visible) timer = setInterval(() => show((cur + 1) % imgs.length), 3000); };
+    thumbs.forEach((b, i) => b.addEventListener("click", () => { show(i); restart(); }));
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; restart(); }).observe(fame);
+  }
+</script>
 <script>
   // Day/Nightlife toggle: turns the section white/black and flips which word of the heading is lit (the second bird
   // sits on the active button, see bird.js events); only nightlife events exist so far
-  document.querySelectorAll(".ev-toggle button").forEach((b, _, all) => b.addEventListener("click", () => {
+  document.querySelectorAll(".ev-toggle button[data-mode]").forEach((b, _, all) => b.addEventListener("click", () => {
     all.forEach(x => x.setAttribute("aria-pressed", x === b));
     document.getElementById("events").dataset.mode = b.dataset.mode;
   }));
   // the heading's words switch too: "Day" presses Day, "& Nightlife" presses Nightlife (the buttons stay the keyboard way)
+  // card style switcher: poster (default) or ticket; the tickets are built from each card's own data
+  document.querySelectorAll(".ev-view button").forEach((b, _, all) => b.addEventListener("click", () => {
+    all.forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("events").dataset.cards = b.dataset.cards;
+  }));
+  document.querySelectorAll(".ev-card").forEach((card) => {
+    const [y, m, d] = card.querySelector("time").getAttribute("datetime").split("-");
+    const [day, time] = [...card.querySelectorAll(".ev-meta span")].map((s) => s.textContent);
+    const title = card.querySelector("h3").textContent.split("(")[0].trim(); // the headliner; the full line stays in h3
+    const img = card.querySelector(".ev-poster img");
+    // a dummy barcode: bars of 1-4 units with 1-3 unit gaps, from a fixed sequence so every render matches
+    let x = 0, bars = "";
+    for (let i = 0; x < 150; i++) {
+      const w = 1 + (i * 7 + 3) % 4, gap = 1 + (i * 5 + 1) % 3;
+      bars += `<rect x="${x}" y="0" width="${w}" height="30"/>`;
+      x += w + gap;
+    }
+    card.querySelector(".ev-frame").insertAdjacentHTML("afterend", `
+      <div class="ev-ticket">
+        <div class="tk-body">
+          <div class="tk-head"><span class="tk-title">${title}</span></div>
+          <i class="tk-perf"></i>
+          <figure class="tk-photo"><img src="${img.getAttribute("src")}" alt="${img.alt}" loading="lazy"></figure>
+          <dl class="tk-info">
+            <div><dt>Add.</dt><dd>New York<small>112 W 25th St</small></dd></div>
+            <div><dt>Time.</dt><dd>${y}/${m}/${d}<small>${day} · ${time}</small></dd></div>
+          </dl>
+          <div class="tk-hall"><dl><dt>Hall.</dt><dd>Somewhere <em>Nowhere</em></dd></dl><svg viewBox="0 0 150 30" preserveAspectRatio="none" aria-hidden="true">${bars}</svg></div>
+        </div>
+        <div class="tk-stub"><b>Gate Open</b><small>Doors ${time} · SN NYC</small></div>
+      </div>`);
+  });
   document.querySelector(".events h2 em").addEventListener("click", () => document.querySelector('.ev-toggle [data-mode="day"]').click());
   document.querySelector(".events h2 span").addEventListener("click", () => document.querySelector('.ev-toggle [data-mode="nightlife"]').click());
 </script>
@@ -358,6 +830,14 @@ import { initMoss } from "./moss.js";
 import { initBird } from "./bird.js";
 import { initInvite } from "./invite.js";
 initInvite(document.querySelector(".invite"));
+import { initEventsBg } from "./events-bg.js";
+import { initCardsFx } from "./cards-fx.js";
+initCardsFx(document.querySelectorAll(".exp-card figure, .aw-card figure")); // not the event posters: their text must stay readable
+import { initSvLogo } from "./sv-logo.js";
+initSvLogo(document.querySelector(".hero-badge"));
+import { initWindows } from "./windows.js";
+initWindows(document.querySelector(".experiences"));
+initEventsBg(document.getElementById("events"));
 import { initSeam } from "./seams.js";
 // video -> rooftop: mist (variation 07), white fog
 initSeam(document.getElementById("seamInviteRooftop"), { paper: [1, 1, 1], above: () => innerHeight * 0.4 });
@@ -454,7 +934,9 @@ initBird({ hero, canvas: document.getElementById("bird2"), reduceMotion, perch: 
       { el: figs[0], at: [0.5, 0.35], share: true },
       { el: figs[1], at: [0.5, 0.25], share: true },
       { el: figs[2], at: [0.5, 0.35], share: true },
-      { el: figs[0], at: [0.78, 0], share: true, feet: true, face: 1 }, // landing: top edge of the first card, by "Rooftop"
+      { el: figs[2], share: true, feet: true, face: -1, // landing: on the top of the third card, facing back along the row
+        // in the window view, the apex of its arch: the window fills FILL (.94) of the card's height, centred (windows.js)
+        get at() { return [0.5, document.querySelector(".experiences").dataset.view === "window" ? 0.03 : 0]; } },
     ] };
   })(),
   // then in the events section: sits on the heading's lit word ("Day" or "Nightlife", per the toggle), moving over when it changes
@@ -510,12 +992,15 @@ async function blendEdges(img) {
 
 // Cursor parallax: target from pointer, eased each frame.
 const target = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
-hero.addEventListener("pointermove", (e) => {
+// window, not hero: the fixed top buttons sit outside .hero, and hovering them must not reset the parallax
+addEventListener("pointermove", (e) => {
   const r = hero.getBoundingClientRect();
-  target.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-  target.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) { target.x = target.y = 0; return; }
+  target.x = x * 2 - 1;
+  target.y = y * 2 - 1;
 });
-hero.addEventListener("pointerleave", () => { target.x = target.y = 0; });
+document.documentElement.addEventListener("pointerleave", () => { target.x = target.y = 0; });
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -551,31 +1036,38 @@ renderer.setAnimationLoop(() => {
 });
 </script>
 <script>
-// Rims: each one's highlight eases round to face the cursor (angle clockwise from up, as conic-gradient counts it).
-{
-  const rims = [...document.querySelectorAll(".rim")].map((el) => ({ el, a: 62, to: 62 })); // 62deg: highlight top-right, as in the design
-  addEventListener("pointermove", (e) => {
-    for (const r of rims) {
-      const b = r.el.getBoundingClientRect();
-      const to = Math.atan2(e.clientX - (b.left + b.width / 2), -(e.clientY - (b.top + b.height / 2))) * 180 / Math.PI;
-      r.to = r.a + ((to - r.a) % 360 + 540) % 360 - 180; // shortest way round
-    }
-  }, { passive: true });
-  const step = () => {
-    for (const r of rims) { r.a += (r.to - r.a) * 0.12; r.el.style.setProperty("--rim-a", r.a.toFixed(1) + "deg"); }
-    requestAnimationFrame(step);
-  };
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) step();
-}
-</script>
-<script>
-// Bottom-centre badge: scrolls up with the hero, then pins to the top bar when its centre reaches it.
+// Bottom-centre badge: scrolls up with the hero, then pins 18px below the screen top when its top reaches there.
 {
   const hero = document.getElementById("hero"), badge = document.querySelector(".hero-badge");
-  const update = () => { // where its centre would be if not pinned: hero bottom - 4vh - half its height
-    const centre = hero.getBoundingClientRect().bottom - innerHeight * 0.04 - badge.offsetHeight / 2;
-    badge.classList.toggle("is-pinned", centre <= 50);
+  // At the footer it flies: once the footer's logo slot (.foot-logo) is well on screen it glides from the top centre
+  // into the slot over 1.2s, growing to fill it, then rides along with it; scroll back up and it glides home.
+  const slot = document.querySelector(".foot-logo");
+  const ease = (k) => k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+  const FLY_MS = 1200;
+  let docked = false, p = 0, last = performance.now();
+  const update = () => { // where its top would be if not pinned: hero bottom - 10vh - its height
+    const top = hero.getBoundingClientRect().bottom - innerHeight * 0.1 - badge.offsetHeight;
+    badge.classList.toggle("is-pinned", top <= 18);
+    const r = slot.getBoundingClientRect();
+    if (top > 18 || !r.width) docked = false;
+    else if (r.top < innerHeight * 0.75) docked = true;
+    else if (r.top > innerHeight * 0.9) docked = false; // the gap keeps it from flickering at the edge
   };
+  const fly = (now) => {
+    requestAnimationFrame(fly);
+    const dt = now - last; last = now;
+    p = Math.max(0, Math.min(1, p + (docked ? 1 : -1) * dt / FLY_MS));
+    const k = ease(p);
+    if (!k) { badge.style.left = badge.style.top = badge.style.width = badge.style.transform = ""; return; }
+    const r = slot.getBoundingClientRect();
+    badge.style.width = "";
+    const w0 = badge.offsetWidth, lerp = (a, b) => a + (b - a) * k;
+    badge.style.width = lerp(w0, r.width) + "px";
+    badge.style.left = lerp(innerWidth / 2 - w0 / 2, r.left) + "px";
+    badge.style.top = lerp(18, r.top + (r.height - r.width * 402 / 474) / 2) + "px"; // the badge keeps the 474:402 shape
+    badge.style.transform = "none";
+  };
+  requestAnimationFrame(fly);
   addEventListener("scroll", update, { passive: true });
   addEventListener("resize", update);
   update();
