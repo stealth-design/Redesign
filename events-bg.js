@@ -23,6 +23,8 @@ void main() {
   vec2 p = gl_FragCoord.xy / s, t = vec2(uTime * 0.04, -uTime * 0.03);
   vec2 q = vec2(fbm(p * 1.6 + t), fbm(p * 1.6 + vec2(5.2, 1.3) - t));
   float n = fbm(p * 1.6 + 2.2 * q + t * 0.5);
+  // calm the streaks to the plain colour at the top edge, so the section above can fade into it exactly (no seam line)
+  n = mix(0.5, n, smoothstep(uRes.y, uRes.y * 0.82, gl_FragCoord.y));
   // ink front: a growing circle whose edge is pushed around by the same flow, so it spreads in tendrils
   float d = length(gl_FragCoord.xy - uO) / s + (q.x - 0.5) * 0.45 + (n - 0.5) * 0.3;
   float m = smoothstep(uR + 0.03, uR - 0.05, d);

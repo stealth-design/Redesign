@@ -30,10 +30,12 @@
     83%  { transform: translate(-6%, -5%); }
   }
   @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
-  .hero { position: relative; height: calc(100 * var(--vh)); overflow: hidden; }
+  .hero { position: relative; height: calc(100 * var(--vh)); overflow: clip visible; } /* clips sideways only: the branch frame hangs into the next section */
   .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   /* darken edges so text reads over the busy photo */
-  .hero::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; /* over the tree too */
+  .hero::after { content: ""; position: absolute; inset: 0 0 calc(-1 * var(--ext, 0px)); z-index: 1; pointer-events: none;
+    -webkit-mask: var(--div-mask, none) no-repeat; mask: var(--div-mask, none) no-repeat;
+    -webkit-mask-size: var(--div-size); mask-size: var(--div-size); -webkit-mask-position: var(--div-pos); mask-position: var(--div-pos); /* same extent and branch-line mask as .hero-bg */
     background:
       /* dark floor: the hill and tree roots sink into it, blending the layers at the bottom */
       /* dark top band behind the logo, fading out just below it */
@@ -44,21 +46,34 @@
       linear-gradient(to top, rgba(0,0,0,.15) 0%, rgba(0,0,0,.05) 10%, transparent 20%), /* barely there, over the tree */
       radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
   /* full viewport width, pinned to the bottom; any extra height spills off the top and is clipped by .hero */
-  /* middle layer: mossy hill in the bottom-left, between the photo and the tree; right end fades so its cut edge never shows */
-  .hero-hill { position: absolute; left: 0; bottom: 0; width: 50%; height: auto; display: block;
-    z-index: 1; pointer-events: none; will-change: transform;
-    filter: blur(1.2px) brightness(0.95) saturate(0.95); /* set back in depth: slightly soft */
+  /* grass islands under the branch, one each side (the right one mirrored): they fill the gap between the branch line
+     and the next section's top, and sink their faded bottoms into it; inner ends fade so the cut edge never shows */
+  /* the islands live only below the branch line (--under-mask, the reverse of --div-mask): the branch hides their top edge */
+  .hero-under { position: absolute; inset: 0 0 calc(-1 * var(--ext, 0px)); z-index: 2; pointer-events: none;
+    -webkit-mask: var(--under-mask, none) no-repeat; mask: var(--under-mask, none) no-repeat;
+    -webkit-mask-size: var(--div-size); mask-size: var(--div-size); -webkit-mask-position: var(--div-pos); mask-position: var(--div-pos); }
+  .hero-hill { position: absolute; left: 0; bottom: 0; width: 75%; height: auto; display: block;
+    pointer-events: none; will-change: transform;
+    filter: blur(1.2px) brightness(0.7) saturate(0.9); /* set back in depth: slightly soft, dimmed toward the tinted video */
     /* eased fade (not linear) so the hill thins out gradually; the dark floor gradient hides the rest */
     --hill-fade: linear-gradient(to right, #000 55%, rgba(0,0,0,.85) 65%, rgba(0,0,0,.55) 75%,
       rgba(0,0,0,.25) 87%, transparent 100%);
-    -webkit-mask-image: var(--hill-fade); mask-image: var(--hill-fade); }
+    --hill-sink: linear-gradient(to top, transparent, rgba(0,0,0,.35) 15%, rgba(0,0,0,.8) 32%, #000 45%); /* long fade into the video */
+    -webkit-mask-image: var(--hill-fade), var(--hill-sink); -webkit-mask-composite: source-in;
+    mask-image: var(--hill-fade), var(--hill-sink); mask-composite: intersect; }
+  .hero-hill.r { left: auto; right: 0; width: 45%; scale: -1 1; }
   /* strong dark floor between the hill and the tree: the hill sinks into it, the tree stays in front */
   .hero-floor { position: absolute; inset: 0; z-index: 1; pointer-events: none;
     background: linear-gradient(to top, rgba(0,0,0,.95) 0%, rgba(0,0,0,.75) 10%, rgba(0,0,0,.4) 22%,
       rgba(0,0,0,.12) 34%, transparent 45%); }
-  .hero-plants { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 3000 / 1688;
-    z-index: 1; pointer-events: none; }
-  .hero-plants img { display: block; width: 100%; height: 100%; }
+  /* photo and floor: reach below the hero (--ext) and are masked along the branch's underside with a feathered edge
+     (--div-mask, drawn in the hero script), so the branch, not a straight edge, divides the hero from the next section */
+  .hero-bg { position: absolute; inset: 0 0 calc(-1 * var(--ext, 0px)); z-index: 1; pointer-events: none; -webkit-mask: var(--div-mask, none) no-repeat; mask: var(--div-mask, none) no-repeat;
+    -webkit-mask-size: var(--div-size); mask-size: var(--div-size); -webkit-mask-position: var(--div-pos); mask-position: var(--div-pos); }
+  .hero-plants { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1422 / 1106;
+    z-index: 2; pointer-events: none; } /* above the vignette and the next section, so its overhang shows unshaded */
+  .hero-plants img { display: block; width: 100%; height: 100%;
+    filter: drop-shadow(0 1.4vw 1.6vw rgba(0,0,0,.65)); } /* the branch casts a shadow down onto the photo and the next section */
   /* hummingbird in front of everything, including the headline; fades in once the model has loaded */
   .hero .hero-bird { inset: auto; left: 0; top: 0; z-index: 3; /* above the headline */ pointer-events: none; opacity: 0; transition: opacity 1s;
     will-change: transform; } /* glow filter is set from GLOW in bird.js (tune live with ?debug) */
@@ -90,7 +105,14 @@
   /* once scrolled up to the top bar it stays there, a little smaller, with some space above it */
   .hero-badge.is-pinned { position: fixed; top: 18px; bottom: auto; transform: translateX(-50%); z-index: 1000; opacity: 1; } /* shown even if the page opened below the hero, where the reveal never ran */
   /* invite: full-screen video with the headline bottom-left */
-  .invite { position: relative; height: calc(100 * var(--vh)); overflow: hidden; display: flex; align-items: flex-end; padding: 0 3vw calc(8 * var(--vh)); }
+  /* Scroll story: the stage (video, text) pins to the screen for the section's extra height: first the hero's
+     branch scrolls off it (BRANCH_PHASE), then the text scrolls up and out, then the rooftop section (pulled up
+     over the last screen, below) slides over it behind the white-cloud seam. overflow: clip, not hidden, so the
+     sticky stage still sticks; it also clips the stage while it is held still during the entry reveal. */
+  .invite { position: relative; height: calc(250 * var(--vh)); overflow: clip; } /* 100 stage + 50 branch + 100 rooftop overlap: the rooftop starts over it as the text starts scrolling up */
+  .invite-stage { position: sticky; top: 0; z-index: 0; height: calc(100 * var(--vh)); overflow: hidden;
+    display: flex; align-items: flex-end; padding: 0 3vw calc(8 * var(--vh)); }
+  .invite + .seam { margin-top: calc(-100 * var(--vh)); } /* the rooftop comes up over the pinned video's last screen */
   .invite video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .invite video { filter: brightness(.1); } /* the black tint; the effect canvas draws the clear video over it */
   .invite-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -126,14 +148,42 @@
   .fx-switch a:hover, .fx-switch a:focus-visible { opacity: 1; }
   .fx-switch a[aria-current] { background: #fff; color: #000; opacity: 1; }
   .invite h2 { font: 400 clamp(64px, 11.5vw, 190px)/.7 "Bebas Neue", sans-serif; text-transform: uppercase; }
-  .invite h2 span { display: block; }
+  .invite h2 > span { display: block; }
+  /* Text reveal, played when the section arrives (.in, set by the invite script) and reset when it leaves below.
+     Straight words rise out of a soft blur one after another; "Join Us" is written left to right by a soft-edged
+     mask sweeping across it, like a pen. */
+  .w { display: inline-block; opacity: 0; transform: translateY(.18em); filter: blur(10px);
+    transition: opacity .9s, transform 1.1s cubic-bezier(.16, 1, .3, 1), filter .9s; transition-delay: calc(var(--i) * 90ms); }
+  .in .w { opacity: 1; transform: none; filter: blur(0); }
+  .invite-text p { opacity: 0; transition: opacity 1.2s .9s; }
+  .invite-text.in p { opacity: 1; }
   .invite-script { font: 400 1.35em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
-    display: inline-block; margin-left: .15em; vertical-align: .05em; }
+    display: inline-block; vertical-align: .05em; }
+  /* the pen (cursive written in): padding (cancelled by margins) so the mask box holds the swashes that spill
+     outside the glyph box; --pen-delay waits for the words before it */
+  .pen { padding: .45em .3em; margin: -.45em -.3em;
+    --pen: linear-gradient(90deg, #000 42%, transparent 58%);
+    -webkit-mask: var(--pen) no-repeat 100% 0 / 260% 100%; mask: var(--pen) no-repeat 100% 0 / 260% 100%;
+    transition: -webkit-mask-position 1.8s cubic-bezier(.45, .05, .35, 1) var(--pen-delay, .45s), mask-position 1.8s cubic-bezier(.45, .05, .35, 1) var(--pen-delay, .45s); }
+  .invite-script { margin-left: calc(.15em - .3em); }
+  .in .pen { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .w, .invite-text p, .pen { transition: none; }
+    .w, .invite-text p { opacity: 1; transform: none; filter: none; }
+    .pen { -webkit-mask: none; mask: none; }
+  }
   .invite p { margin-top: calc(5 * var(--vh)); font-weight: 500; font-size: clamp(13px, 1.25vw, 18px); line-height: 1.3;
     text-transform: uppercase; }
   /* mist seams between sections (seams.js): a zero-height strip on the boundary; its canvas hangs up into the
      section above (--above, set from JS) and --below into the one below, over both, never taking the pointer */
   .seam { position: relative; height: 0; z-index: 5; pointer-events: none; }
+  /* join us -> rooftop: an eased fade in the sky's top colour rising from the boundary into the video, under the
+     mist, so the edge never shows as a line where the mist runs thin */
+  #seamInviteRooftop { --seam-paper: 196 227 246; }
+  .sky-night #seamInviteRooftop { --seam-paper: 16 31 56; } /* the night sky's top (see the seam's paper) */
+  #seamInviteRooftop::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(16 * var(--vh));
+    background: linear-gradient(to top, rgb(var(--seam-paper)), rgb(var(--seam-paper) / .82) 14%, rgb(var(--seam-paper) / .55) 32%,
+      rgb(var(--seam-paper) / .28) 55%, rgb(var(--seam-paper) / .1) 78%, rgb(var(--seam-paper) / 0)); }
   .seam canvas { position: absolute; left: 0; top: calc(-1 * var(--above, 0px)); width: 100%;
     height: calc(var(--above, 0px) + var(--below, 2px)); display: block; }
   /* rooftop experiences: white band, script + Bebas heading, three photo cards */
@@ -147,7 +197,8 @@
   .exp-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   /* rooftop cards have two views (switcher .exp-view): "photos", the parallax/glass-hover cards of cards-fx.js, and
      "window", where windows.js draws each photo through a 3D arched window (assets/window.glb) on the wall */
-  .experiences[data-view="window"].win-ready .exp-card figure img { visibility: hidden; } /* the 3D window draws the photo */
+  .experiences[data-view="window"].win-ready .exp-card figure img { visibility: hidden; }
+  .experiences[data-view="window"].win-ready .exp-card .row { padding-inline: calc(var(--win-inset, 0) * 100%); } /* the 3D window draws the photo */
   .win-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
   .experiences[data-view="window"].win-ready .win-gl { display: block; }
   /* window view: the windows fill the screen's width, each card taking the window's shape (--win-ar, from
@@ -157,18 +208,71 @@
     grid-template-columns: repeat(3, minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66)))); }
   .experiences[data-view="window"].win-ready .exp-card figure { flex: none; aspect-ratio: var(--win-ar, .66); }
   /* the caption lines up with the window's frame, not the card's edges (padding % is of the card's width) */
-  .experiences[data-view="window"].win-ready .exp-card .row { padding-inline: calc(var(--win-inset, 0) * 100%); }
   @media (max-width: 760px) {
     .experiences[data-view="window"].win-ready .exp-grid { grid-template-columns: minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66))); row-gap: 40px; }
   }
-  .experiences { position: relative; }
+  .experiences { position: relative; background: #9fcbe6; } /* the sky colour, until the clouds have loaded */
+  /* a band of the same clouds in front of the cards' feet (a per-frame copy of the bottom of .exp-clouds), so the
+     cards stand in the clouds; fades out upward */
+  .exp-fog { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 20%; z-index: 3; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 55%); mask-image: linear-gradient(to bottom, transparent, #000 55%); }
+  /* Sky over a sea of clouds (Vanta "clouds", started in the script below) behind the whole section: the heading
+     sits in the sky, the cards rise out of the clouds when the section arrives. */
+  .exp-clouds { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  /* a soft eased fade into the events section's colour under the rooftop -> events cloud seam: eased, not linear
+     (which leaves a visible line where it stops), and ending on the events section's own colour (pure white for Day,
+     as events-bg.js paints it; the page grain then darkens both alike) */
+  .experiences::after { content: ""; position: absolute; inset: auto 0 0; height: calc(22 * var(--vh)); z-index: 4; pointer-events: none;
+    --to: 255 255 255;
+    /* solid over its bottom fifth: the rooftop's last pixels are exactly the events colour, so no step at the edge */
+    background: linear-gradient(rgb(var(--to) / 0), rgb(var(--to) / .12) 20%, rgb(var(--to) / .38) 38%, rgb(var(--to) / .7) 55%,
+      rgb(var(--to) / .92) 68%, rgb(var(--to)) 80%); }
+  body:has(.events[data-mode="nightlife"]) .experiences::after { --to: 0 0 0; }
+  /* the top fades in from the seam's mist colour (initSeam paper), so the blue clouds open onto the sky with no edge */
+  .experiences::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(18 * var(--vh)); z-index: 1; pointer-events: none;
+    background: linear-gradient(rgb(196 227 246), rgb(196 227 246 / 0)); }
+  .experiences > h2, .exp-grid { position: relative; z-index: 1; }
+  .exp-card { opacity: 0; translate: 0 35%;
+    transition: translate 1.3s cubic-bezier(.16, 1, .3, 1) calc(.35s + var(--i, 0) * .14s), opacity .9s calc(.35s + var(--i, 0) * .14s); }
+  .exp-card:nth-child(2) { --i: 1; } .exp-card:nth-child(3) { --i: 2; }
+  .experiences.in .exp-card { opacity: 1; translate: none; }
+  /* Photos view, wide screens: the cards stand in 3D like three panels of a cove, the side ones turned in toward the
+     viewer about their inner edges, their feet in the cloud band (room below for it). Not in the windows view: its pictures are drawn by windows.js from each card's flat box. */
+  @media (min-width: 761px) {
+    .experiences[data-view="photos"] { padding-bottom: calc(16 * var(--vh)); }
+    .experiences[data-view="photos"] .exp-grid { perspective: 1600px; gap: 3vw; margin-inline: 5vw; }
+    /* scaled down a little about the inner edge, so the turned-in outer edge stays on the screen */
+    .experiences[data-view="photos"] .exp-card:nth-child(1) { transform: rotateY(24deg) scale(.9); transform-origin: 100% 50%; }
+    .experiences[data-view="photos"] .exp-card:nth-child(3) { transform: rotateY(-24deg) scale(.9); transform-origin: 0 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .exp-card { opacity: 1; translate: none; transition: none; } }
   .exp-view { position: absolute; top: calc(3 * var(--vh)); right: 1.5vw; z-index: 2; font: 400 clamp(18px, 1.25vw, 30px)/1 "Raleway", sans-serif; }
   .exp-view button { --bg: #ececec; --fg: #000; }
   @media (max-width: 760px) { .exp-view { position: static; align-self: flex-end; margin-bottom: calc(3 * var(--vh)); font-size: 16px; } }
   .exp-card .row { display: flex; justify-content: space-between; align-items: center; padding-top: 28px;
     font: 400 clamp(22px, 1.4vw, 36px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
-  .exp-card .row span { display: inline-flex; align-items: center; gap: .3em; }
+  /* the name, centred; on hover it rolls up and "Explore" comes up from below in its place */
+  .exp-card .row { justify-content: center; }
+  .exp-card .swap { display: grid; overflow: hidden; line-height: 1.15; }
+  .exp-card .swap > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: .3em;
+    transition: transform .55s cubic-bezier(.65, 0, .35, 1); }
+  .exp-card .swap > span + span { transform: translateY(100%); }
+  .exp-card:hover .swap > span:first-child, .exp-card:focus-visible .swap > span:first-child { transform: translateY(-100%); }
+  .exp-card:hover .swap > span + span, .exp-card:focus-visible .swap > span + span { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .exp-card .swap > span { transition: none; } }
   .exp-card .row svg { width: .6em; height: .6em; }
+  /* the experience's name on the photo, bottom centre, revealed on hover (it rises and fades in) and drifting a little
+     with the pointer (--mx/--my, -1..1 across the card, set by the rooftop script) */
+  .exp-name { position: absolute; left: 50%; bottom: 7%; z-index: 2; pointer-events: none; white-space: nowrap;
+    font: 400 clamp(40px, 3.8vw, 84px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; color: #fff;
+    text-shadow: 0 2px 22px rgb(0 0 0 / .5);
+    --lift: 40%; opacity: 0; transform: translate(calc(-50% + var(--mx, 0) * 16px), calc(var(--lift) + var(--my, 0) * 10px));
+    transition: opacity .45s, transform .7s cubic-bezier(.16, 1, .3, 1); }
+  .exp-card:hover .exp-name, .exp-card:focus-visible .exp-name { opacity: 1; --lift: 0%; }
+  /* the photo shifts the other way (it sits behind the name), on its own translate so it leaves the scroll parallax
+     (cards-fx.js, on transform) alone; the photo is scaled 1.18, so the shift never shows its edge */
+  .exp-card figure img { translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -10px); transition: translate .8s cubic-bezier(.16, 1, .3, 1); }
+  @media (prefers-reduced-motion: reduce) { .exp-name { --lift: 0%; transition: opacity .2s; } .exp-card figure img { translate: none; } }
   @media (max-width: 760px) { .experiences { height: auto; min-height: calc(100 * var(--vh)); } .exp-grid { grid-template-columns: 1fr; gap: 40px; }
     .exp-card figure { flex: none; aspect-ratio: 3 / 2; } .experiences h2 { flex-wrap: wrap; } }
 
@@ -199,7 +303,7 @@
   .events { position: relative; isolation: isolate; }
   .events.gl, .events.gl[data-mode="day"] { background: transparent; transition: color .8s .3s; }
   .ev-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
-  .ev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .ev-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
   .ev-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
   .ev-frame { position: relative; overflow: hidden; height: calc(60 * var(--vh)); display: flex; }
   .ev-bg { position: absolute; inset: 9% 0 0; width: 100%; height: 91%; object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.15); }
@@ -209,32 +313,37 @@
   .ev-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ev-meta { display: flex; justify-content: space-between; padding-top: 18px; font: 400 clamp(16px, 1.2vw, 26px)/1 "Bebas Neue", sans-serif; }
   /* ticket variation (data-cards="ticket", switched in .ev-view): each card as a ticket stub, after a gig ticket:
-     notched at both perforations (masks), duotone photo, details, a sound wave, and a torn-off "Gate Open" stub */
+     notched at both perforations (masks), duotone photo, the time, and a torn-off "Book Now" stub */
   .ev-ticket { display: none; --tk: #e8424f; --ink: #141414; --n: 2.4cqw; width: min(100%, calc(48 * var(--vh)), 460px); container-type: inline-size; /* everything inside scales with the ticket's width (cqw) */ margin: 0 auto; color: var(--ink); }
   .events[data-cards="ticket"] .ev-ticket { display: block; }
+  /* reveal: each ticket unrolls like paper, drawn in WebGL (ticket-roll.js) on a canvas over it; the HTML ticket
+     stays hidden under it while rolled (.rolled) and takes over once fully open. The canvas reaches 80px past the
+     ticket (ticket-roll.js PAD) for the roll standing out in front. */
+  .ev-ticket { position: relative; }
+  .tk-gl { position: absolute; left: -80px; top: -80px; width: calc(100% + 160px); height: calc(100% + 160px); pointer-events: none; z-index: 1; }
+  .ev-ticket:not(.rolled) .tk-gl { visibility: hidden; }
+  .ev-ticket.rolled .tk-paper { visibility: hidden; }
   /* the card's box is the whole grid column, wider than the ticket: only the ticket itself takes the pointer
      (hover and click still reach the link, as its ancestor) */
   .events[data-cards="ticket"] .ev-card { pointer-events: none; }
   .events[data-cards="ticket"] .ev-ticket { pointer-events: auto; }
-  .events[data-cards="ticket"] .ev-frame, .events[data-cards="ticket"] .ev-card > h3 { display: none; }
-  .tk-body { position: relative; background: var(--tk); padding: 4cqw 4.6cqw 3.6cqw; --perf: 21.5cqw;
-    -webkit-mask: radial-gradient(circle var(--n) at 0 var(--perf), #0000 98%, #000), radial-gradient(circle var(--n) at 100% var(--perf), #0000 98%, #000),
-      radial-gradient(circle var(--n) at 0 100%, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 100%, #0000 98%, #000);
+  .events[data-cards="ticket"] .ev-frame { display: none; }
+  /* the event's full name sits centred above its ticket, as wide as it: two lines are always reserved and the name
+     sits on the lower one(s), so one- and two-line names end at the same height and the tickets line up; a name
+     longer than two lines ends in "…" (the full name is in its tooltip) */
+  .events[data-cards="ticket"] .ev-card > h3 { order: -1; width: min(100%, calc(48 * var(--vh)), 460px); margin: 0 auto 14px;
+    min-height: 2.1em; display: flex; align-items: flex-end; justify-content: center; text-align: center; text-wrap: balance; pointer-events: auto; }
+  .events[data-cards="ticket"] .ev-card > h3 > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .tk-body { position: relative; background: var(--tk); padding: 4.6cqw 4.6cqw 3.6cqw;
+    -webkit-mask: radial-gradient(circle var(--n) at 0 100%, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 100%, #0000 98%, #000);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .tk-head { height: 15cqw; display: flex; align-items: center; justify-content: space-between; gap: 2.5cqw; }
-  .tk-title { font: 400 7.8cqw/.9 "Bebas Neue", sans-serif; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .tk-perf { position: absolute; left: 2.8cqw; right: 2.8cqw; top: calc(var(--perf) - 1.5px); border-top: 3px dotted rgba(0,0,0,.45); }
-  .tk-photo { margin: 6cqw 0 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; }
+  .tk-photo { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; }
   .tk-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .tk-info { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cqw; margin: 3.6cqw 0 0; padding-bottom: 2.8cqw; border-bottom: 1.5px dashed rgba(0,0,0,.35); }
-  .tk-info dt, .tk-hall dt { font: 600 max(9px, 2.1cqw)/1 "Raleway", sans-serif; text-transform: uppercase; color: rgba(0,0,0,.6); margin-bottom: 1.4cqw; }
-  .tk-info dd, .tk-hall dd { margin: 0; font: 400 6.4cqw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .tk-info { display: grid; grid-template-columns: 1fr auto; gap: 2.5cqw; margin: 3.6cqw 0 0; }
+  .tk-info > div + div { text-align: right; } /* date and day left, time right */
+  .tk-info dt { font: 600 max(9px, 2.1cqw)/1 "Raleway", sans-serif; text-transform: uppercase; color: rgba(0,0,0,.6); margin-bottom: 1.4cqw; }
+  .tk-info dd { margin: 0; font: 400 6.4cqw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .tk-info small { display: block; margin-top: 1cqw; font: 500 max(10px, 2.3cqw)/1.2 "Raleway", sans-serif; }
-  .tk-hall { display: flex; align-items: flex-end; justify-content: space-between; gap: 2.5cqw; margin-top: 2.8cqw; }
-  .tk-hall dl { margin: 0; }
-  .tk-hall dd { font-size: 5cqw; }
-  .tk-hall em { font: 400 1.5em/.5 "filmotype-yale", "Pinyon Script", cursive; text-transform: none; }
-  .tk-hall svg { width: 44%; height: 7.8cqw; fill: var(--ink); }
   /* the stub stays joined (its notches meet the body's into full circles); on hover it tears off along the perforation */
   .tk-stub { position: relative; background: var(--tk); padding: 4cqw 4.6cqw; text-align: center; transform-origin: 0 0;
     transition: transform .55s cubic-bezier(.3,1.4,.5,1);
@@ -250,6 +359,73 @@
   @media (max-width: 760px) { .events { height: auto; min-height: calc(100 * var(--vh)); } .ev-frame { height: auto; } .ev-poster figure { flex: none; aspect-ratio: 4 / 5; } .ev-grid { grid-template-columns: 1fr; gap: 48px; } .ev-head { flex-wrap: wrap; } .events h2 { flex-wrap: wrap; } }
 
   /* after work: dimmed video behind a Bebas + script heading, four white polaroid cards */
+  /* "?sky" variation: one pinned Vanta sky (.sky-pin, built in the script after the events section) behind both the
+     rooftop and events; the rooftop's contents blur out as it leaves, the events' blur in as they arrive (script
+     below), and Nightlife turns the sky to night (.sky-night). No cloud seam, white fade or fluid shader between. */
+  .sky-run { display: contents; }
+  .sky-flow .sky-run { display: block; position: relative; }
+  .sky-pin { position: sticky; top: 0; height: calc(100 * var(--vh)); margin-bottom: calc(-100 * var(--vh)); background: #9fcbe6; transition: background 1.2s; }
+  .sky-night .sky-pin { background: #0d1a33; }
+  .sky-flow .experiences, .sky-flow .events, .sky-flow .events[data-mode] { background: transparent; }
+  .sky-flow .experiences::after, .sky-flow #seamRooftopEvents { display: none; }
+  /* the rooftop pins (its story plays in the script) and the events rise over it as it fades */
+  .sky-flow .experiences { position: sticky; top: 0; }
+  .sky-flow .experiences::before { opacity: calc(1 - var(--head-out, 0)); }
+  .sky-flow .events { z-index: 1; margin-top: calc(10 * var(--vh)); } /* starts rising as the rooftop starts fading */
+  /* events -> after work: the events just scroll on; once the tickets' foot is 40% from the screen's top the sky
+     scrolls away with them (script), over the run's tail (--tail, long enough for the sky to clear), uncovering
+     after work, held under it at the screen's top; then its text plays in (.in) */
+  .sky-flow .sky-run { z-index: 2; }
+  .sky-flow .sky-run::after { content: ""; display: block; height: var(--tail, calc(100 * var(--vh))); } /* a real box, not padding: sticky children stay pinned through it */
+  /* join us -> rooftop: no mist seam or colour fade; the sky itself reaches 35vh up over the video with a billowing
+     cloud edge (--cloud-mask, a tileable cloud alpha painted by the script, drifting sideways as you scroll), so the
+     only edge is the sky's own clouds and there's no second colour to mismatch */
+  .sky-flow .sky-run { --reach: calc(35 * var(--vh)); margin-top: calc(-1 * var(--reach));
+    -webkit-mask: var(--cloud-mask, linear-gradient(#0000, #000)) var(--drift, 0px) 0 / calc(1.6 * var(--reach) * 4) var(--reach) repeat-x,
+      linear-gradient(#000 0 0) 0 var(--reach) / 100% 100% no-repeat;
+    mask: var(--cloud-mask, linear-gradient(#0000, #000)) var(--drift, 0px) 0 / calc(1.6 * var(--reach) * 4) var(--reach) repeat-x,
+      linear-gradient(#000 0 0) 0 var(--reach) / 100% 100% no-repeat; }
+  /* the clouds over join us are lit: the sky's band there pales toward white at the top (masked with the run, so
+     it takes the cloud shape) and clears into the sky by the rooftop's top */
+  .sky-flow .sky-run::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--reach) + 30 * var(--vh)); z-index: 1; pointer-events: none;
+    --cloud: 245 246 248; /* the Vanta clouds' white (and the wisps', see initSeam): one colour from the video into the sky */
+    background: linear-gradient(rgb(var(--cloud)) 0, rgb(var(--cloud)) 50%, rgb(var(--cloud) / .8) 62%, rgb(var(--cloud) / .45) 76%,
+      rgb(var(--cloud) / .15) 90%, rgb(var(--cloud) / 0)); }
+  .sky-night .sky-run::before { --cloud: 70 86 120; }
+  .sky-flow .experiences { margin-top: var(--reach); }
+  /* sticky makes each section its own layer: both go over the cloud band (::before, z 1); still under the bird (z 6
+     at the page's top level, above this whole run, z 2) */
+  .sky-flow .experiences { z-index: 2; }
+  .sky-flow .events { z-index: 3; }
+  /* the heading and its Photos/Windows switch sit at the top, just under the fixed top bar (52px; the bird flies
+     above them all, z 6) */
+  .sky-flow .experiences { padding-top: calc(64px + 2 * var(--vh)); }
+  .sky-flow .exp-view { top: calc(64px + 2 * var(--vh)); } /* the sky (.sky-pin) starts at the run's top, the rooftop a reach below */
+  .sky-flow .experiences::before { display: none; }
+  .sky-flow #seamInviteRooftop { z-index: 1; } /* the wisps under the sky (the run, z 2): only above its cloud edge */
+  .sky-flow #seamInviteRooftop::before { display: none; } /* no colour fade: the sky's cloud edge blends on its own */
+  .sky-flow #seamInviteRooftop { top: calc(24 * var(--vh)); } /* its wisps rise from where the cloud edge turns solid */
+  .sky-flow .events { position: relative; }
+  .sky-flow .afterwork { margin-top: calc(-100 * var(--vh)); }
+  /* events -> after work: the events' text and tickets blur, shrink and fade; after work is held right under the
+     sky (script) while the clouds part: the sky lifts away (its soft
+     foot out of sight below the fold till then), uncovering its video; then its text and cards
+     rise in, at different depths (parallax), the cards one after another */
+  /* the sky runs on below the fold (its sharp foot out of sight), and along that foot sits a row of clouds
+     (assets/1-03, 2-03, true size) that rises with it */
+  .sky-flow .sky-pin > .exp-clouds { bottom: calc(-30 * var(--vh)); background: inherit; }
+  .sky-foot { position: absolute; left: 0; right: 0; top: calc(100% + 30 * var(--vh)); height: 0; pointer-events: none; z-index: 1; }
+  .sky-foot > div { position: absolute; left: 0; right: 0; height: 100vh; margin-top: -50vh; overflow: hidden; } /* clips the row's sides only */
+  .sky-foot img { position: absolute; top: 50%; height: auto; translate: 0 -50%; }
+  .sky-foot img.b { -webkit-mask: linear-gradient(#000 52%, transparent 68%); mask: linear-gradient(#000 52%, transparent 68%); } /* 2-03 without its streaky mist base */
+  .sky-night .sky-foot img { filter: brightness(.42) sepia(.35) hue-rotate(185deg); }
+  .sky-flow .aw-card { opacity: 0; translate: 0 60px;
+    transition: opacity .8s calc(var(--i, 0) * .12s), translate 1.1s cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * .12s); }
+  .sky-flow .afterwork.in .aw-card { opacity: 1; translate: none; }
+  .sky-flow .aw-card:nth-child(1) { --i: 3; } .sky-flow .aw-card:nth-child(2) { --i: 4; } .sky-flow .aw-card:nth-child(3) { --i: 5; } .sky-flow .aw-card:nth-child(4) { --i: 6; }
+  @media (prefers-reduced-motion: reduce) { .sky-flow .aw-card { opacity: 1; translate: none; transition: none; } }
+  .sky-night .experiences::before { background: linear-gradient(rgb(16 31 56), rgb(16 31 56 / 0)); }
+  .sky-night .experiences { color: #fff; transition: color 1.2s; }
   .afterwork { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); padding: calc(3.5 * var(--vh)) 1.5vw calc(5 * var(--vh)); isolation: isolate; display: flex; flex-direction: column; }
   .afterwork > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
   .afterwork::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .62); z-index: -1; }
@@ -449,6 +625,8 @@
   @media (prefers-reduced-motion: reduce) { .layer-in, .reel video, .foot-deco svg, .contact h2 em { transform: none; } .band-track { transform: translateX(-33.333%); } .foot-tags { transform: translateY(-62%); } }
 </style>
 <link rel="stylesheet" href="assets/lenis.css">
+<script>/* variation: ?sky shares the rooftop's pinned sky with the events section (see .sky-flow) */
+if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("sky-flow");</script>
 </head>
 <body>
 
@@ -459,10 +637,15 @@
 </div>
 
 <section class="hero" id="hero">
-  <img class="hero-hill" src="assets/6822eadef78094f516ad69d7_Group 427324394.avif" alt="">
-  <div class="hero-floor"></div>
+  <div class="hero-bg">
+    <div class="hero-floor"></div>
+  </div>
+  <div class="hero-under">
+    <img class="hero-hill" src="assets/6822eadef78094f516ad69d7_Group 427324394.avif" alt="">
+    <img class="hero-hill r" src="assets/6822eadef78094f516ad69d7_Group 427324394.avif" alt="">
+  </div>
   <div class="hero-plants">
-    <img src="assets/6822ffc41bf1c271c2267c2b_2776ec8128afe3a8e3df53a6225b727b_plants bg removed 1.avif" alt="">
+    <img src="assets/SlimmedFrame.png" alt="">
     <canvas id="moss"></canvas>
   </div>
   <canvas class="hero-bird" id="bird"></canvas>
@@ -474,6 +657,7 @@
 </section>
 
 <section class="invite" id="invite">
+  <div class="invite-stage">
   <video autoplay muted loop playsinline poster="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-poster-00001.jpg">
     <source src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-transcode.webm" type="video/webm">
     <source src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-transcode.mp4" type="video/mp4">
@@ -482,9 +666,10 @@
     <a href="?fx=lens#invite" data-fx="lens">Lens</a><a href="?fx=fluid#invite" data-fx="fluid">Fluid</a>
   </nav>
   <div class="invite-text">
-    <h2><span>We invite</span><span>You to <em class="invite-script">Join Us</em></span></h2>
+    <h2><span><span class="w" style="--i:0">We</span> <span class="w" style="--i:1">invite</span></span><span><span class="w" style="--i:2">You</span> <span class="w" style="--i:3">to</span> <em class="invite-script pen">Join Us</em></span></h2>
     <p>Somewhere Nowhere is more than a place; it's an escape. A refined urban oasis where the everyday becomes extraordinary.<br>
       Join us year-round and lose yourself in the magic.</p>
+  </div>
   </div>
 </section>
 
@@ -493,28 +678,31 @@
   <div class="ev-toggle exp-view" role="group" aria-label="Card style">
     <button class="roll" type="button" data-view="photos" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Photos</span><span class="roll-face roll-under" aria-hidden="true">Photos</span></span></button><button class="roll" type="button" data-view="window" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Windows</span><span class="roll-face roll-under" aria-hidden="true">Windows</span></span></button>
   </div>
-  <h2><em>Rooftop</em> Experiences</h2>
+  <h2><em class="pen" style="--pen-delay: 0s">Rooftop</em> <span class="w" style="--i: 6">Experiences</span></h2>
   <div class="exp-grid">
     <a class="exp-card" href="#">
-      <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Rooftop Pool" loading="lazy"></figure>
-      <div class="row">Rooftop Pool<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+      <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Rooftop Pool" loading="lazy"><span class="exp-name" aria-hidden="true">Rooftop Pool</span></figure>
+      <div class="row"><span class="swap"><span>Rooftop Pool</span><span aria-hidden="true">Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></span></div>
     </a>
     <a class="exp-card" href="#">
-      <figure><img src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="Lounge" loading="lazy"></figure>
-      <div class="row">Lounge<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+      <figure><img src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="Lounge" loading="lazy"><span class="exp-name" aria-hidden="true">Lounge</span></figure>
+      <div class="row"><span class="swap"><span>Lounge</span><span aria-hidden="true">Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></span></div>
     </a>
     <a class="exp-card" href="#">
-      <figure><img src="assets/6839857c4a2d78fa8eb89d7f_winter.avif" alt="Winter Igloos" loading="lazy"></figure>
-      <div class="row">Winter Igloos<span>Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></div>
+      <figure><img src="assets/6839857c4a2d78fa8eb89d7f_winter.avif" alt="Winter Igloos" loading="lazy"><span class="exp-name" aria-hidden="true">Winter Igloos</span></figure>
+      <div class="row"><span class="swap"><span>Winter Igloos</span><span aria-hidden="true">Explore <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></span></span></div>
     </a>
   </div>
+  <div class="exp-clouds" aria-hidden="true"></div>
+  <canvas class="exp-fog" aria-hidden="true"></canvas>
 </section>
 
-<section class="events" id="events" data-mode="nightlife" data-cards="poster">
+<div class="seam" id="seamRooftopEvents" aria-hidden="true"></div>
+<section class="events" id="events" data-mode="day" data-cards="poster">
   <div class="ev-head">
     Events
     <div class="ev-toggle" role="group" aria-label="Show">
-      <button class="roll" type="button" data-mode="day" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Day</span><span class="roll-face roll-under" aria-hidden="true">Day</span></span></button><button class="roll" type="button" data-mode="nightlife" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Nightlife</span><span class="roll-face roll-under" aria-hidden="true">Nightlife</span></span></button>
+      <button class="roll" type="button" data-mode="day" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Day</span><span class="roll-face roll-under" aria-hidden="true">Day</span></span></button><button class="roll" type="button" data-mode="nightlife" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Nightlife</span><span class="roll-face roll-under" aria-hidden="true">Nightlife</span></span></button>
     </div>
     <div class="ev-toggle ev-view" role="group" aria-label="Card style">
       <button class="roll" type="button" data-cards="poster" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Poster</span><span class="roll-face roll-under" aria-hidden="true">Poster</span></span></button><button class="roll" type="button" data-cards="ticket" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Ticket</span><span class="roll-face roll-under" aria-hidden="true">Ticket</span></span></button>
@@ -556,8 +744,32 @@
       </div>
       <h3>AJNA (Loco Carnaval Sundays)</h3>
     </a>
+    <!-- shortcut: a stand-in fourth event (poster from assets); swap in the real one -->
+    <a class="ev-card" href="#">
+      <div class="ev-frame">
+        <img class="ev-bg" src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-poster-00001.jpg" alt="" loading="lazy">
+        <div class="ev-poster">
+          <time class="ev-date" datetime="2026-12-11">12.11.26</time>
+          <figure><img src="assets/683983747a65f24d04ff9b29_Rooftop Pool Opening Party (6-poster-00001.jpg" alt="Rooftop Pool Party poster" loading="lazy"></figure>
+          <div class="ev-meta"><span>Friday</span><span>9:00 PM</span></div>
+        </div>
+      </div>
+      <h3>Rooftop Pool Party</h3>
+    </a>
   </div>
 </section>
+<script>
+  // ?sky variation: wrap rooftop + events with one sticky sky, and move the rooftop's Vanta clouds into it
+  if (document.documentElement.classList.contains("sky-flow")) {
+    const exp = document.querySelector(".experiences"), ev = document.getElementById("events");
+    const run = Object.assign(document.createElement("div"), { className: "sky-run" });
+    const pin = Object.assign(document.createElement("div"), { className: "sky-pin" });
+    pin.setAttribute("aria-hidden", "true");
+    exp.before(run);
+    pin.append(exp.querySelector(".exp-clouds"));
+    run.append(pin, exp, document.getElementById("seamRooftopEvents"), ev);
+  }
+</script>
 <section class="afterwork" id="afterwork">
   <video autoplay muted loop playsinline poster="assets/6825b72132e1b861b48c7111_1-poster-00001.jpg">
     <source src="assets/6825b72132e1b861b48c7111_1-transcode.webm" type="video/webm">
@@ -790,28 +1002,22 @@
   document.querySelectorAll(".ev-card").forEach((card) => {
     const [y, m, d] = card.querySelector("time").getAttribute("datetime").split("-");
     const [day, time] = [...card.querySelectorAll(".ev-meta span")].map((s) => s.textContent);
-    const title = card.querySelector("h3").textContent.split("(")[0].trim(); // the headliner; the full line stays in h3
+    const h3 = card.querySelector("h3");
+    h3.title = h3.textContent; // the full name, when the ticket view cuts a long one short
+    h3.replaceChildren(Object.assign(document.createElement("span"), { textContent: h3.textContent })); // the clamped line box
     const img = card.querySelector(".ev-poster img");
-    // a dummy barcode: bars of 1-4 units with 1-3 unit gaps, from a fixed sequence so every render matches
-    let x = 0, bars = "";
-    for (let i = 0; x < 150; i++) {
-      const w = 1 + (i * 7 + 3) % 4, gap = 1 + (i * 5 + 1) % 3;
-      bars += `<rect x="${x}" y="0" width="${w}" height="30"/>`;
-      x += w + gap;
-    }
     card.querySelector(".ev-frame").insertAdjacentHTML("afterend", `
       <div class="ev-ticket">
+        <div class="tk-paper">
         <div class="tk-body">
-          <div class="tk-head"><span class="tk-title">${title}</span></div>
-          <i class="tk-perf"></i>
           <figure class="tk-photo"><img src="${img.getAttribute("src")}" alt="${img.alt}" loading="lazy"></figure>
           <dl class="tk-info">
-            <div><dt>Add.</dt><dd>New York<small>112 W 25th St</small></dd></div>
-            <div><dt>Time.</dt><dd>${y}/${m}/${d}<small>${day} · ${time}</small></dd></div>
+            <div><dt>Date.</dt><dd>${y}/${m}/${d}<small>${day}</small></dd></div>
+            <div><dt>Time.</dt><dd>${time}</dd></div>
           </dl>
-          <div class="tk-hall"><dl><dt>Hall.</dt><dd>Somewhere <em>Nowhere</em></dd></dl><svg viewBox="0 0 150 30" preserveAspectRatio="none" aria-hidden="true">${bars}</svg></div>
         </div>
-        <div class="tk-stub"><b>Gate Open</b><small>Doors ${time} · SN NYC</small></div>
+        <div class="tk-stub"><b>Book Now</b><small>Doors ${time} · SN NYC</small></div>
+        </div>
       </div>`);
   });
   document.querySelector(".events h2 em").addEventListener("click", () => document.querySelector('.ev-toggle [data-mode="day"]').click());
@@ -829,23 +1035,235 @@ import * as THREE from "three";
 import { initMoss } from "./moss.js";
 import { initBird } from "./bird.js";
 import { initInvite } from "./invite.js";
-initInvite(document.querySelector(".invite"));
+initInvite(document.querySelector(".invite-stage")); // the pinned stage, not the tall section: the effect sizes to it
+// Hero -> invite: while the invite scrolls up into view its stage is held still on the screen, so the section's clip
+// reveals it as the hero and branch slide away over it; the video eases out of a slight zoom and the text rises in
+// from below, faster than the page (parallax). Once the stage is pinned (CSS sticky), the text holds while the branch
+// scrolls off, then scrolls up and out with the page.
+{
+  const invite = document.getElementById("invite"), stage = invite.querySelector(".invite-stage");
+  const text = stage.querySelector(".invite-text");
+  const BRANCH_PHASE = 0.5; // screens of scrolling while pinned with the text held, for the branch to clear the video
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = null;
+  const tick = () => {
+    requestAnimationFrame(tick);
+    const r = invite.getBoundingClientRect();
+    if (r.top === last || r.top > innerHeight * 1.5 || r.bottom < 0) return; // unchanged, or off screen
+    last = r.top;
+    if (r.top < innerHeight * 0.5) text.classList.add("in"); // play the text reveal once it's well into view
+    else if (r.top > innerHeight * 0.95) text.classList.remove("in"); // and reset it once it's gone below, to replay
+    const top = Math.max(0, r.top), into = Math.max(0, -r.top); // px still to come in / px scrolled since pinned
+    stage.style.transform = top ? `translate3d(0, ${-top}px, 0)` : "";
+    // feather the video's top edge (the section's clip line) while it is on screen, so it melts into the hero above
+    const edge = top ? `linear-gradient(to bottom, transparent ${top}px, #000 ${top + Math.min(top, innerHeight * 0.18)}px)` : "";
+    stage.style.webkitMaskImage = stage.style.maskImage = edge;
+    const zoom = `scale(${reduce ? 1 : 1 + 0.12 * Math.min(1, top / innerHeight)})`;
+    for (const el of stage.querySelectorAll(":scope > video, :scope > .invite-gl")) el.style.transform = zoom;
+    const rise = top ? (reduce ? 0 : top * 0.35) : -Math.max(0, into - BRANCH_PHASE * innerHeight);
+    text.style.transform = rise ? `translate3d(0, ${rise}px, 0)` : "";
+  };
+  tick();
+}
 import { initEventsBg } from "./events-bg.js";
 import { initCardsFx } from "./cards-fx.js";
-initCardsFx(document.querySelectorAll(".exp-card figure, .aw-card figure")); // not the event posters: their text must stay readable
+// ?sky: the sky's top edge over join us, as a cloud alpha (opaque below, billowing cumulus tops fraying into wisps
+// above), tileable sideways; a PNG data URL for the run's mask
+function cloudEdge(W = 1024, H = 256) {
+  const P = 8; // lattice cells across the tile: the noise wraps there, so the tile repeats seamlessly
+  const hash = (x, y) => { const n = Math.sin(((x % P + P) % P) * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const noise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  };
+  const fbm = (x, y) => { let v = 0, a = 0.5, f = 1; for (let i = 0; i < 5; i++) { v += a * noise(x * f, y * f + i * 7.3); a *= 0.5; f *= 2; } return v / 0.97; };
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d"), img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x / W) * P, v = (y / H) * 2, t = y / H; // t: 0 at the top of the reach, 1 where the sky is solid
+    // whole-number frequencies only, so every layer wraps at the tile's edge (no seam where it repeats)
+    const billow = fbm(u, 3.1) * 0.55 + Math.abs(noise(u * 2, 9.2) - 0.5) * 0.5; // the tops' rise and lobes
+    const wisp = fbm(u * 2, v * 1.6);
+    const k = t * 1.35 + billow * 0.55 + (wisp - 0.5) * 0.5 - 0.62;
+    const a = Math.max(Math.min(1, Math.max(0, k / 0.2)) ** 1.5, ((t - 0.85) / 0.15) ** 2 * (t > 0.85)); // solid at the bottom
+    img.data[(y * W + x) * 4 + 3] = Math.round(a * a * (3 - 2 * a) * 255);
+  }
+  g.putImageData(img, 0, 0);
+  return c.toDataURL();
+}
+// Rooftop: reveal (heading written in, cards rising out of the clouds) once it's a third in view, reset once it's
+// gone below so it replays; the Vanta clouds run only while the section is near the screen.
+{
+  const sec = document.querySelector(".experiences"), sky = document.querySelector(".exp-clouds"); // in .sky-pin for ?sky
+  const SKY = document.documentElement.classList.contains("sky-flow"), events = document.getElementById("events");
+  // the sky's palettes: Day, and (?sky only) Nightlife, which the sky eases into when the events toggle switches
+  const PAL = { day: { skyColor: 0x9fcbe6, cloudColor: 0xd5dde9, cloudShadowColor: 0x2a3f5f, sunColor: 0xffb36b, sunGlareColor: 0xff8a5c, sunlightColor: 0xffc28a },
+    nightlife: { skyColor: 0x0d1a33, cloudColor: 0x3b4866, cloudShadowColor: 0x04070e, sunColor: 0xcfdcff, sunGlareColor: 0x34477a, sunlightColor: 0x8a9cc8 } };
+  // the rooftop is always by day: the shared sky only turns to night once the events have taken over the screen
+  let inEvents = false;
+  const modeNow = () => SKY && inEvents && events.dataset.mode === "nightlife" ? "nightlife" : "day";
+  let pal = { ...PAL[modeNow()] };
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) sec.classList.add("in");
+    else if (e.boundingClientRect.top > 0) sec.classList.remove("in");
+  }, { threshold: 0.3 }).observe(sec);
+  const load = (src) => new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"), { src, onload: ok, onerror: fail })));
+  let vanta = null, libs = null, near = false;
+  new IntersectionObserver(async ([e]) => {
+    near = e.isIntersecting;
+    if (near && !vanta) {
+      // Vanta needs the global three.js it was built for (r134), separate from the page's module three.js
+      libs ??= load("https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js")
+        .then(() => load("https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.clouds.min.js"));
+      try { await libs; } catch { return; } // offline: no clouds, the white section still works
+      if (!near || vanta) return;
+      vanta = VANTA.CLOUDS({ el: sky, mouseControls: false, touchControls: false, gyroControls: false, ...pal, speed: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.8 });
+      const r = vanta.renderer, render = r.render.bind(r);
+      r.render = (...a) => { render(...a); copyFog(r.domElement); };
+    } else if (!near && vanta) { vanta.destroy(); vanta = null; } // free its WebGL context off screen
+  }, { rootMargin: "50% 0px" }).observe(SKY ? sky.closest(".sky-run") : sec);
+  if (SKY) {
+    // Day <-> Nightlife: ease every colour of the sky to the other palette over 1.4s
+    const mix = (a, b, t) => [16, 8, 0].reduce((c, sh) => c | Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t) << sh, 0);
+    let raf = 0, skyMode = modeNow();
+    const setSky = () => { // on a toggle, and on scrolling between the rooftop and the events
+      const mode = modeNow();
+      if (mode === skyMode) return;
+      skyMode = mode;
+      const from = { ...pal }, to = PAL[mode], t0 = performance.now();
+      document.documentElement.classList.toggle("sky-night", mode === "nightlife");
+      cancelAnimationFrame(raf);
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / 1400), e = t * t * (3 - 2 * t);
+        for (const k in to) pal[k] = mix(from[k], to[k], e);
+        vanta?.setOptions({ ...pal });
+        if (t < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    new MutationObserver(setSky).observe(events, { attributes: true, attributeFilter: ["data-mode"] });
+    document.documentElement.classList.toggle("sky-night", modeNow() === "nightlife");
+    // Scroll story: the rooftop stays pinned (sticky, CSS) while its heading and cards blur, shrink toward the
+    // screen's centre and fade out together; meanwhile the events scroll up over the same sky, header, "Day &
+    // Nightlife" and the ticket cards (one after another) blurring in as they rise.
+    events.querySelector('.ev-view [data-cards="ticket"]')?.click();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, run = sky.closest(".sky-run"), pin = sky.parentElement;
+    const after = document.getElementById("afterwork"), awVideo = after.querySelector(":scope > video");
+    const edge = cloudEdge(); run.style.setProperty("--cloud-mask", `url(${edge})`);
+    // three rows of clouds on the sky's sharp foot, one above another (back highest and smallest), evenly spaced,
+    // each image at its own aspect; the back rows lag a little as the sky lifts (parallax)
+    const foot = Object.assign(document.createElement("div"), { className: "sky-foot" });
+    pin.append(foot);
+    const footRows = [[-12, 40, 0.1, 0.5], [-5, 46, 0.05, 0.25], [0, 52, 0, 0]].map(([dy, w, lag, phase], r) => {
+      const row = document.createElement("div"), step = w * 0.6; // vw; neighbours overlap
+      row.style.top = `${dy}vh`;
+      for (let x = -w / 2 + phase * step, c = 0; x < 100 + w / 2; x += step, c++) {
+        const b = (c + r) % 2, img = Object.assign(document.createElement("img"), { src: `assets/${b + 1}-03.png`, alt: "", decoding: "async" });
+        if (b) img.className = "b";
+        Object.assign(img.style, { width: `${w}vw`, left: `${(x - w / 2).toFixed(2)}vw`, transform: (c + r) % 3 === 2 ? "scaleX(-1)" : "" });
+        row.append(img);
+      }
+      foot.append(row);
+      return { row, lag };
+    });
+    const grid = events.querySelector(".ev-grid"), awHead = after.querySelector(":scope > .ev-head"), awH2 = after.querySelector(":scope > h2"), awGrid = after.querySelector(".aw-grid");
+    { // its heading writes in like the others: "After" blurs up, "Work" is penned
+      const [w, pen] = [after.querySelector("h2 span"), after.querySelector("h2 em")];
+      w.classList.add("w"); w.style.setProperty("--i", 1); pen.classList.add("pen"); pen.style.setProperty("--pen-delay", ".35s");
+    }
+    const content = [...sec.querySelectorAll(":scope > h2, :scope > .exp-view, :scope > .exp-grid, :scope > .win-gl")];
+    const ins = [events.querySelector(".ev-head"), events.querySelector("h2"), ...events.querySelectorAll(".ev-card")];
+    const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (t) => t * t * (3 - 2 * t);
+    const veilEl = (el, k, rise) => { // k: 0 clear .. 1 gone
+      el.style.opacity = k ? 1 - k : "";
+      el.style.filter = k && !reduce ? `blur(${(k * 18).toFixed(1)}px)` : "";
+      el.style.translate = k && !reduce && rise ? `0 ${(k * rise).toFixed(1)}px` : "";
+    };
+    const tick = () => {
+      const reach = parseFloat(getComputedStyle(sec).marginTop) || 0; // the sky's reach up over join us
+      const h = innerHeight, p = clamp(-(run.getBoundingClientRect().top + reach) / h); // through the pinned stretch
+      run.style.setProperty("--drift", `${(-scrollY * 0.12).toFixed(1)}px`); // the cloud edge drifts as you scroll
+      const out = ease(clamp(p / 0.6));
+      inEvents = p > 0.5; setSky(); // the rooftop mostly gone: the sky follows the events' Day/Nightlife
+      for (const el of content) {
+        veilEl(el, out, 0);
+        el.style.scale = out && !reduce ? (1 - 0.22 * out).toFixed(4) : "";
+        el.style.transformOrigin = out ? `50% ${(h / 2 - el.offsetTop).toFixed(0)}px` : ""; // all shrink about the screen's centre
+      }
+      sec.style.setProperty("--head-out", out.toFixed(3)); // its top mist band goes too
+      sec.style.visibility = p >= 1 ? "hidden" : ""; // fully played: nothing of it left to click under the events
+      // events -> after work (CSS above): the events scroll on; with the tickets' foot at 40% of the screen the sky
+      // starts scrolling away with them (1:1), uncovering after work, held under it at the top of the screen
+      const runBottom = run.getBoundingClientRect().bottom, foot = grid.getBoundingClientRect().bottom;
+      const tail = `${Math.max(h, 2.25 * h - (events.getBoundingClientRect().bottom - foot)).toFixed(0)}px`; // room for the sky to clear
+      if (run.style.getPropertyValue("--tail") !== tail) run.style.setProperty("--tail", tail);
+      const lift = Math.max(0, h * 0.4 - foot), q = clamp(lift / (h * 1.6)); // 1.6: the sky, its foot and the clouds on it
+      const awTop = runBottom - h;
+      after.style.translate = lift > 0 && awTop > 0 ? `0 ${(-awTop).toFixed(1)}px` : "";
+      pin.style.visibility = q >= 1 ? "hidden" : "";
+      pin.style.translate = lift ? `0 ${(-Math.min(lift, h * 1.65)).toFixed(1)}px` : "";
+      const part = q;
+      for (const { row, lag } of footRows) row.style.translate = !reduce && lift ? `0 ${(lift * lag).toFixed(1)}px` : "";
+      awVideo.style.scale = !reduce && q < 1 ? (1.15 - 0.15 * part).toFixed(4) : ""; // settles as it's uncovered
+      // 3. after work's text and cards come forward at different depths, then play in
+      [[awHead, 60], [awH2, 120], [awGrid, 200]].forEach(([el, d]) => { el.style.translate = !reduce && part < 1 ? `0 ${((1 - part) * d).toFixed(1)}px` : ""; });
+      if (part > 0.7) after.classList.add("in"); else if (q < 0.2) after.classList.remove("in"); // replays
+      const top = events.getBoundingClientRect().top;
+      ins.forEach((el, i) => { // offsetTop is from .events (positioned), so the rise itself doesn't feed back
+        const at = top + el.offsetTop + Math.max(0, i - 2) * h * 0.07;
+        const ticket = i > 1 && events.dataset.cards === "ticket"; // tickets reveal only by unrolling (ticket-roll.js)
+        veilEl(el, ticket ? 0 : ease(clamp((at - h * 0.55) / (h * 0.45))), 80); // starts as it enters the screen
+      });
+    };
+    addEventListener("scroll", tick, { passive: true });
+    addEventListener("resize", tick);
+    tick();
+  }
+  // The front cloud band: copy the bottom of the Vanta canvas into it right after each Vanta render (while its WebGL
+  // buffer can still be read), so it matches the clouds behind to the pixel.
+  const fog = sec.querySelector(".exp-fog"), fctx = fog.getContext("2d");
+  function copyFog(src) {
+    const k = fog.offsetHeight / sky.offsetHeight; // the band's share of the section's height
+    const w = src.width, h = Math.max(1, Math.round(src.height * k));
+    if (fog.width !== w || fog.height !== h) { fog.width = w; fog.height = h; }
+    fctx.drawImage(src, 0, src.height - h, w, h, 0, 0, w, h);
+  }
+}
+// rooftop cards: the name on the photo drifts with the pointer (a little parallax), back to centre on leaving
+for (const card of document.querySelectorAll(".exp-card")) {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
+    card.style.setProperty("--my", ((e.clientY - r.top) / r.height * 2 - 1).toFixed(3));
+  });
+  card.addEventListener("pointerleave", () => { card.style.removeProperty("--mx"); card.style.removeProperty("--my"); });
+}
+initCardsFx(document.querySelectorAll(".exp-card figure, .aw-card figure"), // not the event posters: their text must stay readable
+  document.querySelectorAll(".aw-card figure")); // rooftop cards: parallax only (their hover rolls the title to Explore)
 import { initSvLogo } from "./sv-logo.js";
 initSvLogo(document.querySelector(".hero-badge"));
+import { initTicketRoll } from "./ticket-roll.js";
+initTicketRoll(document.querySelectorAll(".ev-ticket")); // the tickets unroll like paper as they come into view
 import { initWindows } from "./windows.js";
 initWindows(document.querySelector(".experiences"));
-initEventsBg(document.getElementById("events"));
+if (!document.documentElement.classList.contains("sky-flow")) initEventsBg(document.getElementById("events")); // ?sky: the sky is its background
 import { initSeam } from "./seams.js";
 // video -> rooftop: mist (variation 07), white fog
-initSeam(document.getElementById("seamInviteRooftop"), { paper: [1, 1, 1], above: () => innerHeight * 0.4 });
+// rooftop -> events: the same clouds, in the events section's colour (Day white or Nightlife black, as events-bg.js
+// paints it), over the rooftop's bottom
+if (!document.documentElement.classList.contains("sky-flow")) initSeam(document.getElementById("seamRooftopEvents"), { above: () => innerHeight * 0.4,
+  paper: () => document.getElementById("events").dataset.mode === "nightlife" ? [0, 0, 0] : [1, 1, 1] });
+// ?sky: the sky's own cloud edge does the blending; the mist's wisps alone drift up over it as an overlay, in a lit
+// cloud white, from where the edge turns solid (the seam is moved down there, CSS)
+if (document.documentElement.classList.contains("sky-flow")) initSeam(document.getElementById("seamInviteRooftop"),
+  { paper: () => document.documentElement.classList.contains("sky-night") ? [0.275, 0.337, 0.47] : [0.961, 0.965, 0.973], above: () => innerHeight * 0.45,
+    below: () => innerHeight * 0.12 }); // its solid bank, under the sky, fills the gaps between the cloud tops down to where the sky is solid // paper = .sky-run::before's --cloud
+else initSeam(document.getElementById("seamInviteRooftop"), { paper: () => document.documentElement.classList.contains("sky-night") ? [0.063, 0.122, 0.22] : [0.77, 0.89, 0.965], above: () => innerHeight * 0.4 }); // the sky's top colour, so the clouds open onto the rooftop's sky
 
 const hero = document.getElementById("hero");
 const content = document.getElementById("heroContent");
 const plants = document.querySelector(".hero-plants");
-const hill = document.querySelector(".hero-hill");
+const hills = document.querySelectorAll(".hero-hill");
 hero.style.opacity = 0; content.style.opacity = 0; // the landing reveal fades them in
 let focalPx = 1; // camera focal length in CSS px, used to move the plants exactly with the background
 
@@ -854,7 +1272,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
-hero.prepend(renderer.domElement);
+document.querySelector(".hero-bg").prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
@@ -869,6 +1287,38 @@ const DRIFT = reduceMotion ? 0 : 0.15; // slow idle sway so it feels alive witho
 // How much each layer moves relative to the photo: bigger = nearer. Photo 1 < hill < tree.
 const HILL_DEPTH = 1.2;
 const TREE_DEPTH = 1.5;
+const OVERHANG = 0.2; // share of the branch frame's height that hangs below the hero, over the next section
+// The branch's underside, a little inside it (x, y as shares of SlimmedFrame.png), traced from the image's alpha.
+// The photo is clipped along it so the branch divides the sections; retrace if the image changes.
+const DIVIDE = [0.000, 0.508, 0.034, 0.508, 0.051, 0.552, 0.068, 0.591, 0.084, 0.593, 0.152, 0.604, 0.169, 0.621, 0.186, 0.634, 0.203, 0.643, 0.219, 0.659, 0.236, 0.671, 0.253, 0.684, 0.270, 0.701, 0.287, 0.720, 0.304, 0.737, 0.321, 0.747, 0.338, 0.756, 0.354, 0.757, 0.371, 0.763, 0.388, 0.765, 0.405, 0.772, 0.422, 0.784, 0.439, 0.796, 0.456, 0.809, 0.473, 0.821, 0.489, 0.825, 0.506, 0.845, 0.523, 0.839, 0.540, 0.832, 0.557, 0.834, 0.574, 0.828, 0.591, 0.806, 0.608, 0.793, 0.624, 0.784, 0.641, 0.784, 0.658, 0.788, 0.675, 0.788, 0.692, 0.783, 0.709, 0.780, 0.726, 0.775, 0.743, 0.768, 0.759, 0.763, 0.776, 0.759, 0.793, 0.755, 0.810, 0.754, 0.827, 0.753, 0.844, 0.748, 0.861, 0.741, 0.878, 0.739, 0.895, 0.738, 0.911, 0.726, 0.928, 0.719, 0.945, 0.748, 0.962, 0.778, 0.979, 0.744, 0.996, 0.623, 1.000, 0.623];
+const pl = { left: 0, top: 0, w: 0, h: 0 }; // the branch frame's resting box in hero px, for the divide line
+const FEATHER = 10; // px of soft edge on the divide line, so where it crosses a gap in the branch there is no hard cut
+let divMargin = 0;  // the masks reach this far past .hero-bg on every side, so parallax never shifts their edge in
+
+// Draw the divide masks once per resize, in .hero-bg's px (plus divMargin): the area above the branch line and its
+// inverse, both feathered. Per frame only their position moves, with the branch.
+function drawDivide(bw, bh) {
+  const M = divMargin, k = 0.5; // half resolution: the edge is soft anyway
+  const make = () => { const c = document.createElement("canvas"); c.width = Math.ceil((bw + 2 * M) * k); c.height = Math.ceil((bh + 2 * M) * k); return c; };
+  const above = (g) => {
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(bw + 2 * M, 0);
+    for (let i = DIVIDE.length - 2; i >= 0; i -= 2) {
+      const x = M + pl.left + DIVIDE[i] * pl.w, y = M + pl.top + DIVIDE[i + 1] * pl.h;
+      if (i === DIVIDE.length - 2) g.lineTo(bw + 2 * M, y);
+      g.lineTo(x, y);
+      if (i === 0) g.lineTo(0, y);
+    }
+    g.closePath();
+  };
+  const top = make(), tg = top.getContext("2d");
+  tg.scale(k, k); tg.filter = `blur(${FEATHER * k}px)`; above(tg); tg.fill();
+  const under = make(), ug = under.getContext("2d");
+  ug.fillStyle = "#000"; ug.fillRect(0, 0, under.width, under.height);
+  ug.globalCompositeOperation = "destination-out"; ug.drawImage(top, 0, 0);
+  hero.style.setProperty("--div-mask", `url(${top.toDataURL()})`);
+  hero.style.setProperty("--under-mask", `url(${under.toDataURL()})`);
+  hero.style.setProperty("--div-size", `${bw + 2 * M}px ${bh + 2 * M}px`);
+}
 
 // Landing reveal: the camera starts zoomed in and tilted up, then eases down into the room. The same tilt
 // pushes the hill and tree down by their depth, so they rise into place at different speeds.
@@ -890,7 +1340,10 @@ const geo = new THREE.SphereGeometry(10, 96, 64,
 scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
 
 function resize() {
-  const w = hero.clientWidth, h = hero.clientHeight, aspect = w / h;
+  // the photo reaches below the hero, far enough for the branch line at its lowest plus parallax and scroll drift
+  const w = hero.clientWidth, hh = hero.clientHeight, ext = Math.round(0.1 * w + 0.2 * hh);
+  hero.style.setProperty("--ext", `${ext}px`);
+  const h = hh + ext, aspect = w / h;
   // Widest FOV that never shows the segment's edges, even at max yaw/pitch.
   const maxV = THETA - 2 * PITCH_MAX;
   const maxH = PHI - 2 * YAW_MAX;
@@ -905,17 +1358,22 @@ function resize() {
   const mx = focalPx * Math.tan(YAW_MAX * (1 + DRIFT)), my = focalPx * Math.tan(PITCH_MAX * (1 + DRIFT));
   plants.style.width = `${w + 2 * mx * TREE_DEPTH}px`;
   plants.style.left = `${-mx * TREE_DEPTH}px`;
-  plants.style.bottom = `${-my * TREE_DEPTH}px`;
-  // The hill gets the same overscan on its anchored sides, so shifting never opens a gap at the left or bottom.
-  hill.style.left = `${-mx * HILL_DEPTH}px`;
-  hill.style.bottom = `${-my * HILL_DEPTH}px`;
+  pl.w = w + 2 * mx * TREE_DEPTH; pl.h = plants.offsetHeight; pl.left = -mx * TREE_DEPTH;
+  plants.style.bottom = `${-my * TREE_DEPTH - OVERHANG * pl.h}px`;
+  pl.top = hh + my * TREE_DEPTH + OVERHANG * pl.h - pl.h;
+  // The islands get the same overscan on their anchored sides, so shifting never opens a gap at the edge; their
+  // faded bottoms sink a little into the next section so no line shows where they meet it.
+  for (const el of hills) {
+    el.style[el.classList.contains("r") ? "right" : "left"] = `${-mx * HILL_DEPTH}px`;
+    el.style.bottom = `${ext - 0.06 * w - my * HILL_DEPTH}px`; // .hero-under reaches ext below the hero
+  }
+  divMargin = Math.ceil(mx * TREE_DEPTH + my * TREE_DEPTH + 0.15 * hh + FEATHER * 2); // covers parallax and scroll drift
+  drawDivide(w, h);
 }
 addEventListener("resize", resize);
 resize();
 const treeImg = plants.querySelector("img");
-const TOP_FADE = 0.22; // top share of the tree image that fades out; moss fades over the same band
-blendEdges(treeImg);
-initMoss({ hero, wrap: plants, img: treeImg, canvas: document.getElementById("moss"), reduceMotion, topFade: TOP_FADE });
+initMoss({ hero, wrap: plants, img: treeImg, canvas: document.getElementById("moss"), reduceMotion });
 initBird({ hero, canvas: document.getElementById("bird"), reduceMotion, logo: document.querySelector(".hero-logo") });
 // second bird: in from the right, perches bottom-left by the hill, and flies the cursor's mirror image left-right
 initBird({ hero, canvas: document.getElementById("bird2"), reduceMotion, perch: [-0.32, -0.3], from: 1, follow: [0, 70], stiffness: 5, mirror: [-1, 1],
@@ -944,51 +1402,6 @@ initBird({ hero, canvas: document.getElementById("bird2"), reduceMotion, perch: 
     spot: () => document.getElementById("events").dataset.mode === "day"
       ? { el: document.querySelector(".events h2 em"), at: [0.45, -0.25], face: 1 }
       : { el: document.querySelector(".events h2 span"), at: [0.62, -0.42], face: 1 } } } });
-
-// Bake a blended copy of the tree once, and show it in place of the raw cut-out:
-// edges feathered inward, a soft shadow so it sits in the scene, and a tint toward the photo's night lighting.
-async function blendEdges(img) {
-  await img.decode();
-  const w = img.naturalWidth, h = img.naturalHeight, s = w / 1000, P = Math.round(40 * s);
-  const make = (cw, ch) => { const c = Object.assign(document.createElement("canvas"), { width: cw, height: ch }); return [c, c.getContext("2d")]; };
-
-  // Alpha with the side and bottom edges stretched outward, so blurring doesn't fade parts that run off-screen there.
-  // The top is left alone: it sits inside the viewport, so it should fade.
-  const [pad, pc] = make(w + 2 * P, h + 2 * P);
-  pc.drawImage(img, P, P);
-  pc.drawImage(img, 0, h - 1, w, 1, P, P + h, w, P);
-  pc.drawImage(img, 0, 0, 1, h, 0, P, P, h);
-  pc.drawImage(img, w - 1, 0, 1, h, P + w, P, P, h);
-  const [soft, sc] = make(w + 2 * P, h + 2 * P);
-  sc.filter = `blur(${5 * s}px)`; // no-op in browsers without canvas filters: edges just stay as they were
-  sc.drawImage(pad, 0, 0);
-
-  const [out, o] = make(w, h);
-  o.drawImage(img, 0, 0);
-  o.globalCompositeOperation = "destination-in";       // fade the edges inward
-  o.drawImage(soft, -P, -P);
-  // The image is shorter than the viewport, so its top is a flat cut mid-screen: fade it out.
-  const fade = o.createLinearGradient(0, 0, 0, h * TOP_FADE);
-  fade.addColorStop(0, "rgba(0,0,0,0)");
-  fade.addColorStop(1, "#000");
-  o.fillStyle = fade;
-  o.fillRect(0, 0, w, h);
-  o.globalCompositeOperation = "source-atop";          // slightly darker grade to match the photo
-  o.fillStyle = "rgba(12, 10, 20, 0.18)";
-  o.fillRect(0, 0, w, h);
-  // Soft shadow behind, cast by the faded tree so it fades at the top too (drawn off-canvas so only the shadow lands).
-  const [fin, f] = make(w, h);
-  f.shadowColor = "rgba(0, 0, 0, 0.6)";
-  f.shadowBlur = 30 * s;
-  f.shadowOffsetX = w * 2;
-  f.drawImage(out, -w * 2, 0);
-  f.shadowColor = "transparent";
-  f.drawImage(out, 0, 0);
-
-  fin.className = "tree";
-  img.before(fin);
-  img.style.display = "none";
-}
 
 // Cursor parallax: target from pointer, eased each frame.
 const target = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
@@ -1028,8 +1441,13 @@ renderer.setAnimationLoop(() => {
     0, "YXZ");
   // Shift the plants by the same screen distance the camera turn moves the photo's centre.
   const sx = focalPx * Math.tan(camera.rotation.y), sy = focalPx * Math.tan(camera.rotation.x);
-  hill.style.transform = `translate3d(${sx * HILL_DEPTH}px, ${sy * HILL_DEPTH + py * 0.3}px, 0)`;
-  plants.style.transform = `translate3d(${sx * TREE_DEPTH}px, ${sy * TREE_DEPTH + py * 0.12}px, 0)`;
+  // islands scroll with the branch (not further back) so they stay on the next section's top edge
+  for (const el of hills) // the mirrored one's transform runs after its scale: flip x back
+    el.style.transform = `translate3d(${(el.classList.contains("r") ? -sx : sx) * HILL_DEPTH}px, ${sy * HILL_DEPTH + py * 0.12}px, 0)`;
+  const tx = sx * TREE_DEPTH, ty = sy * TREE_DEPTH + py * 0.12;
+  plants.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+  // the divide masks follow the branch: above the line shows the hero, below it the islands and the next section
+  hero.style.setProperty("--div-pos", `${(tx - divMargin).toFixed(1)}px ${(ty - divMargin).toFixed(1)}px`);
   // Logo stays put (no parallax); only the landing rise moves it, snapped to device pixels so the SVG stays crisp.
   content.style.transform = `translateY(${Math.round(((1 - hq) * 28 + py * 0.6) * devicePixelRatio) / devicePixelRatio}px)`;
   renderer.render(scene, camera);

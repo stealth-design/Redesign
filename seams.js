@@ -23,7 +23,7 @@ void main() {
 const HEADER = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uEdge, uTravel, uProgress, uBelow;
+uniform float uEdge, uTravel, uProgress, uBelow, uBank;
 uniform vec3 uPaper;
 uniform sampler2D uHero; // contour: the upper section's photograph
 uniform vec4 uHeroBox;   // where it's drawn (cover), canvas px: x, y, width, height
@@ -61,14 +61,17 @@ void main() {
     clear *= 1.0 - smoothstep(0.0, 0.45, wisp + reach - 0.3) * (1.0 - layer * 0.25);
   }
   float wisps = (1.0 - clear) * smoothstep(1.0, 0.7, h) * smoothstep(0.0, 0.04, uProgress);
+  // wisps only: thinning out toward the edge (the section's own edge blends there)
+  if (uBank < 0.5) wisps *= smoothstep(0.0, 0.3, h);
 
   // a bank of fog along the edge, solid where it meets the lower section, its height wandering
   float bank = (20.0 + 70.0 * fbm(vec2(px.x / 180.0 + uTravel / 900.0, 2.0))) * sqrt(rise);
-  float ground = 1.0 - smoothstep(0.0, max(bank, 0.001), uEdge - px.y);
+  float ground = (1.0 - smoothstep(0.0, max(bank, 0.001), uEdge - px.y)) * uBank; // bank: false = wisps only
   float a = 1.0 - (1.0 - wisps) * (1.0 - ground);
   // below the edge: solid at the boundary, thinning down into the lower section along a wandering line, so a
   // section that isn't a flat colour (the video) still meets the fog without a line
-  if (px.y >= uEdge) {
+  if (px.y >= uEdge && uBank < 0.5) a = 0.0; // wisps only: nothing at or under the edge
+  else if (px.y >= uEdge) {
     float depth = uBelow * (0.55 + 0.45 * fbm(vec2(px.x / 220.0 + uTravel / 1200.0, 5.0)));
     a = 1.0 - smoothstep(0.0, max(depth, 2.0), px.y - uEdge);
   }
@@ -133,7 +136,9 @@ const SPOT_COLOUR = "rgb(219, 180, 125)";
 // above(): px the seam may climb into the upper section; below(): px it reaches down into the lower one
 // (2 is enough when that section is a flat colour); contour also needs photo: { src, host }, the upper
 // section's photograph and the element it covers (object-fit: cover)
-export function initSeam(el, { type = "mist", paper, above, below = () => 2, photo }) {
+// bank (mist): false draws only the rising wisps, no solid fog along the edge, for an overlay on a section whose
+// own edge already blends (the ?sky rooftop's cloud edge)
+export function initSeam(el, { type = "mist", paper, above, below = () => 2, photo, bank = true }) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; // plain edge, as in the original
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
@@ -153,7 +158,10 @@ export function initSeam(el, { type = "mist", paper, above, below = () => 2, pho
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   const u = (n) => gl.getUniformLocation(prog, n);
-  gl.uniform3fv(u("uPaper"), paper);
+  gl.uniform1f(u("uBank"), bank ? 1 : 0);
+  // paper: [r, g, b] 0..1, or a function returning one, read every frame (a section whose colour switches)
+  const paperOf = typeof paper === "function" ? paper : () => paper;
+  let paperKey = "";
 
   let up = 0, down = 2, last = NaN;
   let img = null, spots = [], marks = null, pen = null, dpr = 1;
@@ -254,6 +262,8 @@ export function initSeam(el, { type = "mist", paper, above, below = () => 2, pho
     const edge = el.getBoundingClientRect().top; // the boundary, in the viewport
     if (edge - up > innerHeight || edge + down < 0) return; // none of the seam on screen
     const travel = innerHeight - edge;
+    const p = paperOf(), key = p.join();
+    if (key !== paperKey) { paperKey = key; gl.uniform3fv(u("uPaper"), p); last = NaN; } // its colour changed: redraw
     if (travel === last) return; // only moves while the page does
     last = travel;
     const progress = Math.min(1, Math.max(0, travel / innerHeight));

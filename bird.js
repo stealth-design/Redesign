@@ -11,7 +11,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 // the model's meshes are Draco-compressed; the decoder comes from the same three.js release on the CDN
 const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
 
-const MODEL = "bird/Hummingbird_v11.glb";
+const MODEL = "bird/Hummingbird_v14.glb";
 const BIRD_PX = 150;        // bird length in px on a 1600px-wide hero
 const BOX = 2.6;            // bird canvas size, in bird lengths (room for wings, tilt and turning)
 // Depth in the room: the bird shrinks toward the room's vanishing point (the far windows, just below centre)
@@ -166,6 +166,7 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
   const spotAt = (i) => spotOf(scrollTo.spots[i]);
   let sitFace = 0; // a spot's face: 1 sits facing right, -1 left, 0 as it arrived
   let stage = "invite", tourIdx = 0; // scrollTo: which section it's in, and how far along the rooftop tour
+  let anchorPrev = null; // scrollTo: the Join Us text's page position last frame (its stage is pinned, see below)
   let simTime = 0; // sum of the (capped) frame steps: the reveal follows this, so slow devices play it fully, not skip it
   if (reduceMotion) pos.copy(perch());
   const wingBones = [], tmp = new THREE.Vector3();
@@ -236,6 +237,12 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
         const roof = scrollTo.rooftop, evs = scrollTo.events, reached = (sec) => sec.getBoundingClientRect().top < innerHeight * 0.35;
         const next = evs && reached(evs.section) ? "events" : roof && reached(roof.section) ? "rooftop" : "invite";
         if (next !== stage) { stage = next; tourIdx = 0; sat = false; hop = null; }
+        // The invite's stage is pinned to the screen and its text moved by script, not by the page, so in hero space
+        // (which scrolls) its spots slide with every scroll step. Carry the bird by the text's own motion, so the
+        // spring only does the flying and the bird doesn't trail behind the scroll.
+        const anchor = stage === "invite" ? scrollTo.spots[0].el.getBoundingClientRect().top - heroTop : null;
+        if (anchor !== null && anchorPrev !== null) pos.y -= anchor - anchorPrev;
+        anchorPrev = anchor;
         if (stage === "events") {
           // Events: sit on whatever spot evs.spot() names now (the active toggle); when that changes, fly over to it
           const sp = evs.spot(), p = spotOf(sp);
@@ -266,7 +273,7 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
           if (!sat && pos.distanceTo(target) < 6 * scale && vel.length() < 40 * scale) { sat = true; satAt = t; } // landed
           else if (sat && t - satAt > DWELL) { sat = false; hop = { from: spotIdx, to: (spotIdx + 1) % scrollTo.spots.length, start: t }; }
         }
-      } else if (mode === "scroll") { mode = "return"; sat = false; hop = null; } // back at the top: home to the perch
+      } else if (mode === "scroll") { mode = "return"; sat = false; hop = null; anchorPrev = null; } // back at the top: home to the perch
     }
     if (mode === "intro") {
       // Fly in from the left to the top centre, sweep the logo's width revealing it, then go to the perch.

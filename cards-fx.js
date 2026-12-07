@@ -55,7 +55,8 @@ void main() {
   color = vec4(c, 1.0) * max(inside, 1.0 - step(1.0, y));
 }`;
 
-export function initCardsFx(figures) {
+// figures: every card photo (all get the scroll parallax); hover: those that also get the glass hover (default: all)
+export function initCardsFx(figures, hover = figures) {
   figures = [...figures];
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -77,7 +78,7 @@ export function initCardsFx(figures) {
   canvas.setAttribute("aria-hidden", "true");
   const gl = reduceMotion ? null : canvas.getContext("webgl2", { antialias: false });
   let render = () => {};
-  if (gl) render = glass(gl, canvas, figures);
+  if (gl) render = glass(gl, canvas, [...hover]);
 
   const loop = () => { requestAnimationFrame(loop); if (!reduceMotion) parallax(); render(); };
   requestAnimationFrame(loop);
