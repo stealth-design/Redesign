@@ -166,7 +166,7 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
   const spotAt = (i) => spotOf(scrollTo.spots[i]);
   let sitFace = 0; // a spot's face: 1 sits facing right, -1 left, 0 as it arrived
   let stage = "invite", tourIdx = 0; // scrollTo: which section it's in, and how far along the rooftop tour
-  let anchorPrev = null; // scrollTo: the Join Us text's page position last frame (its stage is pinned, see below)
+  let anchorPrev = null, anchorElPrev = null; // scrollTo: the current text's page position last frame (pinned stages, see below)
   let simTime = 0; // sum of the (capped) frame steps: the reveal follows this, so slow devices play it fully, not skip it
   if (reduceMotion) pos.copy(perch());
   const wingBones = [], tmp = new THREE.Vector3();
@@ -237,12 +237,14 @@ export function initBird({ hero, canvas, reduceMotion, logo, perch: perchAt = PE
         const roof = scrollTo.rooftop, evs = scrollTo.events, reached = (sec) => sec.getBoundingClientRect().top < innerHeight * 0.35;
         const next = evs && reached(evs.section) ? "events" : roof && reached(roof.section) ? "rooftop" : "invite";
         if (next !== stage) { stage = next; tourIdx = 0; sat = false; hop = null; }
-        // The invite's stage is pinned to the screen and its text moved by script, not by the page, so in hero space
-        // (which scrolls) its spots slide with every scroll step. Carry the bird by the text's own motion, so the
-        // spring only does the flying and the bird doesn't trail behind the scroll.
-        const anchor = stage === "invite" ? scrollTo.spots[0].el.getBoundingClientRect().top - heroTop : null;
-        if (anchor !== null && anchorPrev !== null) pos.y -= anchor - anchorPrev;
-        anchorPrev = anchor;
+        // Every stage's text is pinned to the screen at some point (the invite's stage, the rooftop, the events) and
+        // moved by script, not by the page, so in hero space (which scrolls) its spots slide with every scroll step,
+        // a fast scroll flinging them far in one frame. Carry the bird by its text's own motion, so the spring only
+        // does the flying and the bird never trails off the screen and back (not across a change of text: no jump).
+        const anchorEl = stage === "invite" ? scrollTo.spots[0].el : stage === "events" ? evs.spot().el : roof.tour[tourIdx].el;
+        const anchor = anchorEl.getBoundingClientRect().top - heroTop;
+        if (anchorEl === anchorElPrev && anchorPrev !== null) pos.y -= anchor - anchorPrev;
+        anchorPrev = anchor; anchorElPrev = anchorEl;
         if (stage === "events") {
           // Events: sit on whatever spot evs.spot() names now (the active toggle); when that changes, fly over to it
           const sp = evs.spot(), p = spotOf(sp);

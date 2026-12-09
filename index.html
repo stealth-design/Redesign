@@ -8,6 +8,10 @@
 <link rel="stylesheet" href="https://use.typekit.net/kpz2nxa.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap">
 <style>
+  /* the tickets' colours, registered so they can fade (Day/Nightlife) */
+  @property --tk { syntax: "<color>"; inherits: true; initial-value: #000; }
+  @property --ink { syntax: "<color>"; inherits: true; initial-value: #fff; }
+  @property --drift { syntax: "<length>"; inherits: false; initial-value: 0px; } /* set on .sky-run each scroll frame: not inherited, so its insides don't restyle */
   @font-face { font-family: "Raleway"; src: url("assets/682321da671eed5da1c4642d_Raleway-Regular.woff2"); }
   @font-face { font-family: "Raleway"; font-weight: 500; src: url("assets/682321db050badd47676ef3c_Raleway-Medium.woff2"); }
   @font-face { font-family: "Raleway"; font-weight: 300; src: url("assets/682326d7cf6c3109894f34cf_Raleway-Light.woff2"); }
@@ -186,6 +190,7 @@
       rgb(var(--seam-paper) / .28) 55%, rgb(var(--seam-paper) / .1) 78%, rgb(var(--seam-paper) / 0)); }
   .seam canvas { position: absolute; left: 0; top: calc(-1 * var(--above, 0px)); width: 100%;
     height: calc(var(--above, 0px) + var(--below, 2px)); display: block; }
+  .seam.up canvas { top: calc(-1 * var(--below, 2px)); } /* flipped (seams.js up): the wisps hang below the edge */
   /* rooftop experiences: white band, script + Bebas heading, three photo cards */
   .experiences { background: #fff; color: #000; padding: calc(9 * var(--vh)) 1.5vw calc(6 * var(--vh)); height: calc(100 * var(--vh)); display: flex; flex-direction: column; }
   .experiences h2 { display: flex; justify-content: center; align-items: baseline; gap: .12em; margin-bottom: calc(9 * var(--vh)); /* room for the script's descenders */
@@ -195,22 +200,6 @@
   .exp-card { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 0; }
   .exp-card figure { margin: 0; flex: 1; min-height: 0; overflow: hidden; } /* photo takes the card's spare height */
   .exp-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  /* rooftop cards have two views (switcher .exp-view): "photos", the parallax/glass-hover cards of cards-fx.js, and
-     "window", where windows.js draws each photo through a 3D arched window (assets/window.glb) on the wall */
-  .experiences[data-view="window"].win-ready .exp-card figure img { visibility: hidden; }
-  .experiences[data-view="window"].win-ready .exp-card .row { padding-inline: calc(var(--win-inset, 0) * 100%); } /* the 3D window draws the photo */
-  .win-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; display: none; }
-  .experiences[data-view="window"].win-ready .win-gl { display: block; }
-  /* window view: the windows fill the screen's width, each card taking the window's shape (--win-ar, from
-     windows.js); the section grows to fit, and a window is never taller than 88% of the screen */
-  .experiences[data-view="window"].win-ready { height: auto; min-height: calc(100 * var(--vh)); }
-  .experiences[data-view="window"].win-ready .exp-grid { flex: none; justify-content: center; column-gap: 1.5vw;
-    grid-template-columns: repeat(3, minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66)))); }
-  .experiences[data-view="window"].win-ready .exp-card figure { flex: none; aspect-ratio: var(--win-ar, .66); }
-  /* the caption lines up with the window's frame, not the card's edges (padding % is of the card's width) */
-  @media (max-width: 760px) {
-    .experiences[data-view="window"].win-ready .exp-grid { grid-template-columns: minmax(0, calc(calc(88 * var(--vh)) * var(--win-ar, .66))); row-gap: 40px; }
-  }
   .experiences { position: relative; background: #9fcbe6; } /* the sky colour, until the clouds have loaded */
   /* a band of the same clouds in front of the cards' feet (a per-frame copy of the bottom of .exp-clouds), so the
      cards stand in the clouds; fades out upward */
@@ -237,7 +226,7 @@
   .exp-card:nth-child(2) { --i: 1; } .exp-card:nth-child(3) { --i: 2; }
   .experiences.in .exp-card { opacity: 1; translate: none; }
   /* Photos view, wide screens: the cards stand in 3D like three panels of a cove, the side ones turned in toward the
-     viewer about their inner edges, their feet in the cloud band (room below for it). Not in the windows view: its pictures are drawn by windows.js from each card's flat box. */
+     viewer about their inner edges, their feet in the cloud band (room below for it). */
   @media (min-width: 761px) {
     .experiences[data-view="photos"] { padding-bottom: calc(16 * var(--vh)); }
     .experiences[data-view="photos"] .exp-grid { perspective: 1600px; gap: 3vw; margin-inline: 5vw; }
@@ -246,9 +235,6 @@
     .experiences[data-view="photos"] .exp-card:nth-child(3) { transform: rotateY(-24deg) scale(.9); transform-origin: 0 50%; }
   }
   @media (prefers-reduced-motion: reduce) { .exp-card { opacity: 1; translate: none; transition: none; } }
-  .exp-view { position: absolute; top: calc(3 * var(--vh)); right: 1.5vw; z-index: 2; font: 400 clamp(18px, 1.25vw, 30px)/1 "Raleway", sans-serif; }
-  .exp-view button { --bg: #ececec; --fg: #000; }
-  @media (max-width: 760px) { .exp-view { position: static; align-self: flex-end; margin-bottom: calc(3 * var(--vh)); font-size: 16px; } }
   .exp-card .row { display: flex; justify-content: space-between; align-items: center; padding-top: 28px;
     font: 400 clamp(22px, 1.4vw, 36px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
   /* the name, centred; on hover it rolls up and "Explore" comes up from below in its place */
@@ -312,10 +298,13 @@
   .ev-poster figure { margin: 0; overflow: hidden; flex: 1; min-height: 0; }
   .ev-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ev-meta { display: flex; justify-content: space-between; padding-top: 18px; font: 400 clamp(16px, 1.2vw, 26px)/1 "Bebas Neue", sans-serif; }
-  /* ticket variation (data-cards="ticket", switched in .ev-view): each card as a ticket stub, after a gig ticket:
+  /* tickets (data-cards="ticket"): each card as a ticket stub, after a gig ticket:
      notched at both perforations (masks), duotone photo, the time, and a torn-off "Book Now" stub */
-  .ev-ticket { display: none; --tk: #e8424f; --ink: #141414; --n: 2.4cqw; width: min(100%, calc(48 * var(--vh)), 460px); container-type: inline-size; /* everything inside scales with the ticket's width (cqw) */ margin: 0 auto; color: var(--ink); }
+  .ev-ticket { display: none; --tk: #e8424f; --ink: #141414; --n: 2.4cqw; width: min(100%, calc(48 * var(--vh)), 460px); container-type: inline-size; /* everything inside scales with the ticket's width (cqw) */ margin: 0 auto; color: var(--ink);
+    transition: --tk .9s ease, --ink .9s ease; }
   .events[data-cards="ticket"] .ev-ticket { display: block; }
+  .events[data-mode="day"] .ev-ticket { --tk: #000; --ink: #fff; } /* black ticket by day, white by night */
+  .events[data-mode="nightlife"] .ev-ticket { --tk: #fff; --ink: #000; }
   /* reveal: each ticket unrolls like paper, drawn in WebGL (ticket-roll.js) on a canvas over it; the HTML ticket
      stays hidden under it while rolled (.rolled) and takes over once fully open. The canvas reaches 80px past the
      ticket (ticket-roll.js PAD) for the roll standing out in front. */
@@ -339,22 +328,35 @@
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .tk-photo { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; }
   .tk-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .tk-info { display: grid; grid-template-columns: 1fr auto; gap: 2.5cqw; margin: 3.6cqw 0 0; }
-  .tk-info > div + div { text-align: right; } /* date and day left, time right */
-  .tk-info dt { font: 600 max(9px, 2.1cqw)/1 "Raleway", sans-serif; text-transform: uppercase; color: rgba(0,0,0,.6); margin-bottom: 1.4cqw; }
-  .tk-info dd { margin: 0; font: 400 6.4cqw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
-  .tk-info small { display: block; margin-top: 1cqw; font: 500 max(10px, 2.3cqw)/1.2 "Raleway", sans-serif; }
+  /* the day, small and muted, over the date, big, on the left; the time, bigger, on the right, both on one baseline */
+  .tk-info { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 2.5cqw; margin: 4.4cqw 0 .6cqw; }
+  .tk-info > div + div { text-align: right; }
+  .tk-info dt { font: 400 max(11px, 3.4cqw)/1 "Bebas Neue", sans-serif; letter-spacing: .02em; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 70%, transparent); margin-bottom: 1.2cqw; }
+  .tk-info dd { margin: 0; font: 400 7.6cqw/.9 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  .tk-info .tk-time { font-size: 11cqw; line-height: .85; }
   /* the stub stays joined (its notches meet the body's into full circles); on hover it tears off along the perforation */
   .tk-stub { position: relative; background: var(--tk); padding: 4cqw 4.6cqw; text-align: center; transform-origin: 0 0;
-    transition: transform .55s cubic-bezier(.3,1.4,.5,1);
-    -webkit-mask: radial-gradient(circle var(--n) at 0 0, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 0, #0000 98%, #000);
+    transition: transform .55s cubic-bezier(.3,1.4,.5,1), --curl .5s cubic-bezier(.3,1.2,.5,1);
+    -webkit-mask: radial-gradient(circle var(--n) at 0 0, #0000 98%, #000), radial-gradient(circle var(--n) at 100% 0, #0000 98%, #000),
+      linear-gradient(calc(180deg + 17deg), #0000 calc(var(--curl) * sin(17deg)), #000 0); /* the corner that has curled away */
     -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .tk-stub::before { content: ""; position: absolute; left: 2.8cqw; right: 2.8cqw; top: -1.5px; border-top: 3px dotted rgba(0,0,0,.45); }
-  @media (hover: hover) { .ev-card:hover .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); } } /* not on touch: a tap would leave it torn */
-  .ev-card:focus-visible .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); }
+  /* torn off, the stub's top-right corner rolls over (--curl, on hover): the cut corner above, the rolled back of the
+     paper here, the corner's mirror across the fold, rounded and shaded like a curl. The fold runs at 17deg from
+     the top edge, --curl along it: the flap is the cut corner's box, its top-right half, mirrored across its diagonal */
+  @property --curl { syntax: "<length>"; inherits: true; initial-value: 0px; }
+  .tk-stub::after { content: ""; position: absolute; top: 0; right: 0; pointer-events: none;
+    width: var(--curl); height: calc(var(--curl) * tan(17deg));
+    transform-origin: 0 0; transform: rotate(17deg) scaleY(-1) rotate(calc(-1 * 17deg));
+    border-top-right-radius: 60% 0%;
+    background: linear-gradient(to bottom left, color-mix(in srgb, var(--tk) 88%, #000), color-mix(in srgb, var(--tk) 80%, #fff) 28%,
+      color-mix(in srgb, var(--tk) 62%, #000) 50%, #0000 50%);
+    filter: drop-shadow(0 0 2px rgba(0,0,0,.35)); }
+  .tk-stub::before { content: ""; position: absolute; left: 2.8cqw; right: 2.8cqw; top: -1.5px; border-top: 3px dotted color-mix(in srgb, var(--ink) 45%, transparent); }
+  @media (hover: hover) { .ev-card:hover .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); --curl: 30cqw; } } /* not on touch: a tap would leave it torn */
+  .ev-card:focus-visible .tk-stub { transform: translate(1cqw, 2.5cqw) rotate(4deg); --curl: 30cqw; }
   @media (prefers-reduced-motion: reduce) { .tk-stub { transition: none; } }
   .tk-stub b { display: block; border: 2px solid var(--ink); padding: 1.4cqw 0 .5cqw; font: 400 9.6cqw/1 "Bebas Neue", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-  .tk-stub small { display: block; margin-top: 1.8cqw; font: 600 max(10px, 2.3cqw)/1.2 "Raleway", sans-serif; text-transform: uppercase; }
+
   .ev-card h3 { margin: 22px 0 0; font: 400 clamp(22px, 1.75vw, 40px)/1.05 "Bebas Neue", sans-serif; text-transform: uppercase; }
   @media (max-width: 760px) { .events { height: auto; min-height: calc(100 * var(--vh)); } .ev-frame { height: auto; } .ev-poster figure { flex: none; aspect-ratio: 4 / 5; } .ev-grid { grid-template-columns: 1fr; gap: 48px; } .ev-head { flex-wrap: wrap; } .events h2 { flex-wrap: wrap; } }
 
@@ -367,24 +369,26 @@
   .sky-pin { position: sticky; top: 0; height: calc(100 * var(--vh)); margin-bottom: calc(-100 * var(--vh)); background: #9fcbe6; transition: background 1.2s; }
   .sky-night .sky-pin { background: #0d1a33; }
   .sky-flow .experiences, .sky-flow .events, .sky-flow .events[data-mode] { background: transparent; }
-  .sky-flow .experiences::after, .sky-flow #seamRooftopEvents { display: none; }
+  .sky-flow .experiences::after, .sky-flow #seamRooftopEvents, .sky-flow .exp-fog { display: none; } /* exp-fog: a copy of the sky's bottom, which no longer lines up with the taller pinned sky */
   /* the rooftop pins (its story plays in the script) and the events rise over it as it fades */
   .sky-flow .experiences { position: sticky; top: 0; }
   .sky-flow .experiences::before { opacity: calc(1 - var(--head-out, 0)); }
   .sky-flow .events { z-index: 1; margin-top: calc(10 * var(--vh)); } /* starts rising as the rooftop starts fading */
-  /* events -> after work: the events just scroll on; once the tickets' foot is 40% from the screen's top the sky
-     scrolls away with them (script), over the run's tail (--tail, long enough for the sky to clear), uncovering
+  /* events -> after work: from the events section's top at the screen's top the sky behind lifts away as
+     a slower, deeper layer (parallax, easing into motion; script), its cloud bands passing over the tickets
+     (.sky-front), which blur into them, over the run's tail (--tail, long enough for the sky to clear), uncovering
      after work, held under it at the screen's top; then its text plays in (.in) */
-  .sky-flow .sky-run { z-index: 2; }
+  .sky-flow .sky-run { z-index: 2; pointer-events: none; } /* its tail lies over after work: clicks go through */
+  .sky-flow .sky-run > :not(.sky-pin, .sky-front) { pointer-events: auto; }
   .sky-flow .sky-run::after { content: ""; display: block; height: var(--tail, calc(100 * var(--vh))); } /* a real box, not padding: sticky children stay pinned through it */
   /* join us -> rooftop: no mist seam or colour fade; the sky itself reaches 35vh up over the video with a billowing
      cloud edge (--cloud-mask, a tileable cloud alpha painted by the script, drifting sideways as you scroll), so the
      only edge is the sky's own clouds and there's no second colour to mismatch */
   .sky-flow .sky-run { --reach: calc(35 * var(--vh)); margin-top: calc(-1 * var(--reach));
     -webkit-mask: var(--cloud-mask, linear-gradient(#0000, #000)) var(--drift, 0px) 0 / calc(1.6 * var(--reach) * 4) var(--reach) repeat-x,
-      linear-gradient(#000 0 0) 0 var(--reach) / 100% 100% no-repeat;
+      linear-gradient(#000 0 0) 0 calc(var(--reach) - 2px) / 100% 100% no-repeat;
     mask: var(--cloud-mask, linear-gradient(#0000, #000)) var(--drift, 0px) 0 / calc(1.6 * var(--reach) * 4) var(--reach) repeat-x,
-      linear-gradient(#000 0 0) 0 var(--reach) / 100% 100% no-repeat; }
+      linear-gradient(#000 0 0) 0 calc(var(--reach) - 2px) / 100% 100% no-repeat; } /* the solid layer overlaps the cloud band by 2px: no hairline where they meet */
   /* the clouds over join us are lit: the sky's band there pales toward white at the top (masked with the run, so
      it takes the cloud shape) and clears into the sky by the rooftop's top */
   .sky-flow .sky-run::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--reach) + 30 * var(--vh)); z-index: 1; pointer-events: none;
@@ -397,10 +401,9 @@
      at the page's top level, above this whole run, z 2) */
   .sky-flow .experiences { z-index: 2; }
   .sky-flow .events { z-index: 3; }
-  /* the heading and its Photos/Windows switch sit at the top, just under the fixed top bar (52px; the bird flies
+  /* the heading and the cards sit at the top, just under the fixed top bar (52px; the bird flies
      above them all, z 6) */
   .sky-flow .experiences { padding-top: calc(64px + 2 * var(--vh)); }
-  .sky-flow .exp-view { top: calc(64px + 2 * var(--vh)); } /* the sky (.sky-pin) starts at the run's top, the rooftop a reach below */
   .sky-flow .experiences::before { display: none; }
   .sky-flow #seamInviteRooftop { z-index: 1; } /* the wisps under the sky (the run, z 2): only above its cloud edge */
   .sky-flow #seamInviteRooftop::before { display: none; } /* no colour fade: the sky's cloud edge blends on its own */
@@ -411,23 +414,46 @@
      sky (script) while the clouds part: the sky lifts away (its soft
      foot out of sight below the fold till then), uncovering its video; then its text and cards
      rise in, at different depths (parallax), the cards one after another */
-  /* the sky runs on below the fold (its sharp foot out of sight), and along that foot sits a row of clouds
-     (assets/1-03, 2-03, true size) that rises with it */
-  .sky-flow .sky-pin > .exp-clouds { bottom: calc(-30 * var(--vh)); background: inherit; }
-  .sky-foot { position: absolute; left: 0; right: 0; top: calc(100% + 30 * var(--vh)); height: 0; pointer-events: none; z-index: 1; }
-  .sky-foot > div { position: absolute; left: 0; right: 0; height: 100vh; margin-top: -50vh; overflow: hidden; } /* clips the row's sides only */
-  .sky-foot img { position: absolute; top: 50%; height: auto; translate: 0 -50%; }
-  .sky-foot img.b { -webkit-mask: linear-gradient(#000 52%, transparent 68%); mask: linear-gradient(#000 52%, transparent 68%); } /* 2-03 without its streaky mist base */
-  .sky-night .sky-foot img { filter: brightness(.42) sepia(.35) hue-rotate(185deg); }
-  .sky-flow .aw-card { opacity: 0; translate: 0 60px;
-    transition: opacity .8s calc(var(--i, 0) * .12s), translate 1.1s cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * .12s); }
-  .sky-flow .afterwork.in .aw-card { opacity: 1; translate: none; }
-  .sky-flow .aw-card:nth-child(1) { --i: 3; } .sky-flow .aw-card:nth-child(2) { --i: 4; } .sky-flow .aw-card:nth-child(3) { --i: 5; } .sky-flow .aw-card:nth-child(4) { --i: 6; }
-  @media (prefers-reduced-motion: reduce) { .sky-flow .aw-card { opacity: 1; translate: none; transition: none; } }
+  /* the sky runs on 70 below the fold (its dissolving edge, a 70-tall cloud band, out of sight), and along its foot sits a mist
+     (seams.js, flipped, driven by the sky's lift): billows and wisps hanging down over after work from where the
+     sky's own foot dissolves, trailing the sky as it lifts */
+  /* the sky's colour on the clouds' layer (not the pin), so its foot can dissolve: a billowy cloud edge (--foot-mask,
+     the cloud edge flipped), 70 tall, already formed below the fold, that scrolls into view as the sky lifts */
+  .sky-flow .sky-pin { background: none; }
+  /* moved by the script every scroll frame: their own compositor layers, so a move doesn't repaint */
+  .sky-flow .events, .sky-flow .sky-pin, .sky-front, .sky-flow #afterwork { will-change: translate; }
+  .sky-flow .sky-pin > .exp-clouds { bottom: calc(-70 * var(--vh)); background: #9fcbe6; transition: background 1.2s; --fr: calc(70 * var(--vh));
+    -webkit-mask: var(--foot-mask, linear-gradient(#000, #0000)) 0 100% / calc(1.6 * 30 * var(--vh) * 4) var(--fr) repeat-x,
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--fr) + 1px) no-repeat;
+    mask: var(--foot-mask, linear-gradient(#000, #0000)) 0 100% / calc(1.6 * 30 * var(--vh) * 4) var(--fr) repeat-x,
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--fr) + 1px) no-repeat; }
+  .sky-night .sky-pin > .exp-clouds { background: #0d1a33; }
+  /* the pin's twin above the events (z 4 over their 3): carries the sky's foot and its smoke over the tickets */
+  .sky-front { position: sticky; top: 0; height: calc(100 * var(--vh)); margin-bottom: calc(-100 * var(--vh)); z-index: 4; pointer-events: none; }
+  .sky-foot { position: absolute; left: 0; right: 0; top: calc(100% + 70 * var(--vh)); height: 0; pointer-events: none; z-index: 1; } /* its dissolving edge just below the fold: in view as soon as the sky moves */
+  .sky-foot > .seam { z-index: auto; }
+  /* the mist ends at after work's foot (--clip: after work's bottom, px below the sky's foot, script) */
+  .sky-foot .seam canvas { clip-path: polygon(0 0, 100% 0, 100% calc(var(--clip, 100vh) + var(--below, 2px)), 0 calc(var(--clip, 100vh) + var(--below, 2px))); }
+  /* fades in as its trail travels in (script); on the perspective box, not the ring: opacity under 1 on a
+     preserve-3d element flattens it, and the arc showed as a straight row while it faded */
+  .sky-flow .afterwork .aw-cases { opacity: 0; transition: opacity 1s; }
+  .sky-flow .afterwork.in .aw-cases { opacity: 1; }
+  .sky-flow .afterwork > :is(.ev-head, .aw-caption) { opacity: 0; transition: opacity .8s; }
+  .sky-flow .afterwork.in > :is(.ev-head, .aw-caption) { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .sky-flow .afterwork .aw-cases { opacity: 1; transition: none; } }
+  /* after work -> plan, first: its heading, cases and caption leave together (.leaving: the carousel sets it once
+     its reveal has finished), before the strips unroll */
+  .sky-flow .afterwork.leaving > :is(.ev-head, h2, .aw-caption) { opacity: 0; filter: blur(10px); translate: 0 -40px; pointer-events: none;
+    transition: opacity .8s cubic-bezier(.22, 1, .36, 1), filter .8s cubic-bezier(.22, 1, .36, 1), translate 1s cubic-bezier(.22, 1, .36, 1); }
+  /* the cases leave as they came, mirrored: the trail travels on along the arc to the left and off (script), fading at the end */
+  .sky-flow .afterwork.leaving > .aw-cases { opacity: 0; pointer-events: none; transition: opacity .6s 1s; }
   .sky-night .experiences::before { background: linear-gradient(rgb(16 31 56), rgb(16 31 56 / 0)); }
   .sky-night .experiences { color: #fff; transition: color 1.2s; }
   .afterwork { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); padding: calc(3.5 * var(--vh)) 1.5vw calc(5 * var(--vh)); isolation: isolate; display: flex; flex-direction: column; }
-  .afterwork > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+  .afterwork > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; } /* under the tint (::before) */
+  /* ?sky: the video comes out of the sky's cloud colour, its edge rising bottom -> top with fog behind (seams.js reveal) */
+  .aw-reveal { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .aw-reveal canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .afterwork::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .62); z-index: -1; }
   .afterwork .ev-all { --bg: #000; --fg: #fff; }
   .afterwork h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: calc(6 * var(--vh)) 0 calc(8 * var(--vh));
@@ -436,6 +462,16 @@
   .aw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 4.8vw; flex: 1; min-height: 0;
     grid-template-rows: minmax(0, auto); align-content: center; } /* cards stop at the photo ratio below, but still shrink on short screens */
   .aw-card { background: #fff; color: #000; text-decoration: none; padding: 20px 20px 22px; display: flex; flex-direction: column; min-height: 0; }
+  /* cards come out of / go back into cloud (--rv 0 hidden .. 1 shown): a mask whose billowing cloud edge (--card-cloud,
+     the sky's cloud edge, script; a soft fade till it's painted), 40% of the card tall, rises up through the card with
+     solid below it. Percentages place a layer by (card - layer) * p, hence the sums: edge from below to above the card,
+     the solid layer (twice the card) right under the edge */
+  @property --rv { syntax: "<number>"; inherits: false; initial-value: 1; }
+  .aw-card { --p: calc(1.667 - 2.333 * var(--rv));
+    -webkit-mask: var(--card-cloud, linear-gradient(#0000, #000)) calc(var(--rv) * -30%) calc(var(--p) * 100%) / 200% 40% repeat-x,
+      linear-gradient(#000 0 0) 0 calc(-100% * (.6 * var(--p) + .4)) / 100% 200% no-repeat;
+    mask: var(--card-cloud, linear-gradient(#0000, #000)) calc(var(--rv) * -30%) calc(var(--p) * 100%) / 200% 40% repeat-x,
+      linear-gradient(#000 0 0) 0 calc(-100% * (.6 * var(--p) + .4)) / 100% 200% no-repeat; }
   .aw-card figure { margin: 0; overflow: hidden; flex: 0 1 auto; min-height: 0; aspect-ratio: 505 / 555; }
   .aw-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .aw-card h3 { margin: 24px 0 10px; font: 400 clamp(26px, 2.3vw, 52px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
@@ -445,35 +481,116 @@
   @media (max-width: 1000px) { .afterwork { height: auto; min-height: calc(100 * var(--vh)); } .aw-card figure { flex: none; aspect-ratio: 505 / 555; } .aw-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 600px) { .aw-grid { grid-template-columns: 1fr; margin: 0; } }
 
-  /* plan your event: red marquee band on top, black-and-white photo behind, four polaroid cards (reuses .aw-grid/.aw-card) */
+  /* after work: the cards as CD jewel cases on a concave arc in perspective, a carousel (script: --d, each case's
+     place from the middle one; --rx / --ry / --pz, its hover tilt and push). Each case: the photo as the cover under a gloss, nothing
+     clear around it. The middle case's name and time sit below it; arrows either side. */
+  /* the arrangement: in units --u (half a case's width), a camera 4.4 back (40deg view), the row turned 22deg about
+     both axes (rising to the right, its right end nearer); each case --d steps from the middle at 20deg a step on a
+     flattened arc (6.72 out sideways by the sine, 2.4 forward by 1 - cosine), turned to face the middle, the others
+     at 0.88 (0.8 the least). --d is a registered number so a move animates it: the cases travel along the arc. */
+  @property --d { syntax: "<number>"; inherits: false; initial-value: 0; }
+  :is(.afterwork, .plan) .aw-cases { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; --u: min(17vw, calc(22 * var(--vh))); --gx: 6.72; display: block; position: relative; margin: 0; flex: 1; min-height: 0; perspective: calc(4.4 * var(--u)); }
+  :is(.afterwork, .plan) .aw-cases.dragging { cursor: grabbing; }
+  :is(.afterwork, .plan) .aw-card img { -webkit-user-drag: none; pointer-events: none; }
+  .aw-ring { position: absolute; left: 50%; top: 46%; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(22deg) rotateY(-22deg); }
+  :is(.afterwork, .plan) .aw-card { --cw: calc(2 * var(--u)); --a: calc(var(--d) * 20.05deg);
+    position: absolute; left: calc(var(--cw) / -2); top: calc(var(--cw) / -2.27); width: var(--cw); aspect-ratio: 1.135; padding: 0; color: #fff;
+    -webkit-mask: none; mask: none; transform-style: preserve-3d; border-radius: 2px;
+    background: none; box-shadow: 0 40px 70px -30px rgba(0,0,0,.75);
+    transform: translate3d(calc(sin(var(--a)) * var(--gx) * var(--u)), 0, calc((1 - cos(var(--a))) * 2.4 * var(--u)))
+      rotateY(calc(-1 * var(--a))) translateZ(var(--pz, 0px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(max(.8, 1 - .12 * hypot(var(--d))));
+    transition: --d .9s cubic-bezier(.22, .8, .2, 1); } /* never opacity on a case: it would flatten its 3D edge */
+  /* thickness (--t, a CD case's 7%-ish of its width): faces folded back from the front's bottom, left and right
+     edges, in dark case plastic; the front hides them except where the turn and tilt show an edge */
+  :is(.afterwork, .plan) .aw-card { --t: calc(var(--cw) * .06); }
+  :is(.afterwork, .plan) .aw-card::after, .aw-edge { content: ""; position: absolute; pointer-events: none; }
+  :is(.afterwork, .plan) .aw-card::after { left: 0; right: 0; bottom: 0; height: var(--t); transform-origin: 50% 100%; transform: rotateX(90deg);
+    background: linear-gradient(#2a2d31, #121417); }
+  .aw-edge { top: 0; bottom: 0; width: var(--t); background: linear-gradient(90deg, #17191c, #26292d 50%, #101214); }
+  .aw-edge.l { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
+  .aw-edge.r { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
+  :is(.afterwork, .plan) .aw-card figure { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; aspect-ratio: auto; overflow: hidden; }
+  :is(.afterwork, .plan) .aw-card figure::after { content: ""; position: absolute; inset: 0; pointer-events: none; /* the case's gloss */
+    background: linear-gradient(112deg, rgba(255,255,255,.26), rgba(255,255,255,0) 30%, rgba(255,255,255,0) 68%, rgba(255,255,255,.1) 85%, rgba(255,255,255,0)); }
+  :is(.afterwork, .plan) .aw-card :is(h3, p) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; } /* read out, shown in the caption */
+  .aw-caption { position: absolute; left: 50%; bottom: calc(4.5 * var(--vh)); transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 18px; }
+  .aw-caption > div { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; width: min(440px, 56vw); } /* fixed: the arrows never move with the name's length */
+  .aw-caption > div > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw-caption small { font: 400 13px/1 "Raleway", sans-serif; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+  .aw-caption strong { font: 400 clamp(28px, 2.6vw, 48px)/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
+  /* the arrows: the top bar's buttons (.rim: flat crimson, 52px square, a white line icon), chevrons; on hover a white
+     fill sweeps in from the side it points away from, and the chevron (two, one waiting off the button) flies out the
+     way it points while the other slides in behind it, crimson on the white */
+  .aw-prev, .aw-next { position: relative; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 0; overflow: hidden; color: #fff; cursor: pointer;
+    background: linear-gradient(#fff 0 0) no-repeat 0 0 / 0 100%, #dc143c; transition: background-size .75s cubic-bezier(.22, 1, .36, 1), color .6s cubic-bezier(.22, 1, .36, 1), scale .3s cubic-bezier(.22, 1, .36, 1); }
+  .aw-prev { background-position: 100% 0, 0 0; }
+  .aw-prev svg, .aw-next svg { position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; transition: translate .75s cubic-bezier(.22, 1, .36, 1), opacity .6s cubic-bezier(.22, 1, .36, 1); }
+  .aw-prev svg + svg, .aw-next svg + svg { opacity: 0; } .aw-prev:is(:hover, :focus-visible) svg:first-child, .aw-next:is(:hover, :focus-visible) svg:first-child { opacity: 0; }
+  .aw-prev:is(:hover, :focus-visible) svg + svg, .aw-next:is(:hover, :focus-visible) svg + svg { opacity: 1; }
+  .aw-next svg + svg { translate: -22px 0; } .aw-prev svg + svg { translate: 22px 0; }
+  .aw-prev:is(:hover, :focus-visible), .aw-next:is(:hover, :focus-visible) { background-size: 100% 100%, auto; color: #dc143c; }
+  .aw-next:is(:hover, :focus-visible) svg:first-child { translate: 22px 0; } .aw-prev:is(:hover, :focus-visible) svg:first-child { translate: -22px 0; }
+  .aw-prev:is(:hover, :focus-visible) svg + svg, .aw-next:is(:hover, :focus-visible) svg + svg { translate: 0 0; }
+  .aw-prev:active, .aw-next:active { scale: .95; }
+  .aw-prev:disabled, .aw-next:disabled { opacity: .35; cursor: default; pointer-events: none; } /* at an end of the row */
+  @media (max-width: 1000px) { :is(.afterwork, .plan) .aw-cases { min-height: calc(60 * var(--vh)); --u: 30vw; --gx: 6; } }
+  /* plan your event: red marquee band on top, black-and-white photo behind, its cards as after work's CD-case carousel (.aw-cases) */
   .plan { position: relative; overflow: hidden; color: #fff; height: calc(100 * var(--vh)); isolation: isolate; display: flex; flex-direction: column; padding-bottom: calc(5 * var(--vh)); }
   .plan > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; filter: grayscale(1) brightness(.45) contrast(1.15);
     transform: translate3d(0, var(--py, 0px), 0) scale(1.18); will-change: transform; } /* parallax: --py set on scroll; the strips stay put over it */
   .marquee { background: #e8424f; overflow-x: clip; height: 52px; display: flex; align-items: center; } /* clip, not hidden: the script may rise above the strip */
-  /* splitter between After Work and Plan Your Event: two tilted strips laid over the boundary (height 0, above both
-     sections), soft shadows, moving at different speeds on scroll (--py, set below); the back one runs the other way */
+  /* splitter between After Work and Plan Your Event: two tilted strips (height 0, above both sections), soft shadows;
+     the back one runs the other way. Without motion they lie on the boundary, unrolled */
   .splitter { position: relative; height: 0; z-index: 5; pointer-events: none; overflow-x: clip; } /* strips are 120vw: no sideways scroll */
-  /* the boundary itself is cut on the front strip's slope (--cut: rise of a -3deg line across the screen): After Work's
-     bottom is clipped along it and Plan is pulled up underneath, so no straight edge shows; the strip's centre line
-     runs exactly along the cut */
-  :root { --cut: 5.24vw; } /* 100vw * tan(3deg) */
-  .afterwork { z-index: 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 100%); padding-bottom: calc(calc(5 * var(--vh)) + var(--cut)); } /* cards clear the cut */
-  .plan { margin-top: calc(-1 * var(--cut)); }
-  .splitter .marquee { position: absolute; left: -10vw; width: 120vw; top: calc(-26px - var(--cut) / 2); box-shadow: 0 14px 34px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.25);
-    transform: rotate(var(--tilt)); --tilt: -3deg; }
+  .afterwork { z-index: 1; padding-bottom: calc(5 * var(--vh)); }
+  /* after work -> plan, a pinned sequence (script): after work fully in holds still while the strips unroll across
+     the screen's middle (--unroll), then they part (--dy), the front one up to the screen's top and the back one down
+     to its foot, and plan, held at the screen's top, opens between them from the middle (its clip-path): its photo
+     first, then (.in) its heading and cards. Plan's top margin is the runway the sequence plays over. */
+  .plan { z-index: 2; }
+  @media (prefers-reduced-motion: no-preference) {
+    .plan { margin-top: calc(150 * var(--vh)); }
+    .plan > h2 { opacity: 0; translate: 0 50px; filter: blur(10px); transition: opacity .9s, translate 1.1s cubic-bezier(.16, 1, .3, 1), filter .9s; }
+    .plan.in > h2 { opacity: 1; translate: none; filter: none; }
+    /* the cases, as after work's: shown with .in, after the heading, the trail spinning in (script); on .cards-out
+       (on the way to hall of fame) it travels off to the right (script, .leaving) and the caption goes first */
+    .plan .aw-cases { opacity: 0; transition: opacity 1s .3s; } .plan.in .aw-cases { opacity: 1; }
+    .plan > .aw-caption { opacity: 0; transition: opacity .8s .3s; } .plan.in > .aw-caption { opacity: 1; }
+    .plan.leaving > .aw-caption { opacity: 0; filter: blur(10px); translate: 0 -40px; pointer-events: none; transition: opacity .6s, filter .6s, translate .8s cubic-bezier(.16, 1, .3, 1); }
+    .plan.leaving > .aw-cases { opacity: 0; pointer-events: none; transition: opacity .6s 1s; }
+  }
+  /* plan -> hall of fame, pinned too (script): plan's heading then cards leave, hall of fame's first photo wipes
+     in from the left over it as plan's trail travels off to the right, then its text, then its thumbnails. Its top margin is the runway. */
+  .fame { z-index: 3; }
+  @media (prefers-reduced-motion: no-preference) { .fame { margin-top: calc(150 * var(--vh)); } } /* plan rests for a moment first */
+  .splitter .marquee { position: absolute; left: -10vw; width: 120vw; height: 76px; top: -38px; box-shadow: 0 14px 34px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.25);
+    transform: translateY(var(--dy, 0px)) rotate(var(--tilt)); --tilt: -3deg; }
   .splitter .marquee--back { --tilt: -5.5deg; background: #c4303d; }
+  /* the strips unroll like paper (--unroll 0..1, script, on scroll): a rolled tube runs along each one, thinning as
+     the paper comes off it; the front one from the left, the back one from the right, a beat later. The clip runs a
+     roll's width ahead of the flat paper so the roll sits on its end; insets reach past the strip top and bottom for
+     the script word and the shadow */
+  @property --unroll { syntax: "<number>"; inherits: true; initial-value: 1; }
+  .splitter .marquee { --roll: calc(34px * (1 - var(--unroll)));
+    clip-path: inset(-120px calc((1 - var(--unroll)) * 100% - var(--roll)) -120px 0); }
+  .splitter .marquee--back { clip-path: inset(-120px 0 -120px calc((1 - var(--unroll)) * 100% - var(--roll))); }
+  .splitter .marquee::after { content: ""; position: absolute; top: -5px; bottom: -5px; left: calc(var(--unroll) * 100%); width: var(--roll);
+    border-radius: 40% / 8%; background-color: inherit; box-shadow: 8px 6px 14px rgba(0,0,0,.35);
+    background-image: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.05) 30%, rgba(255,255,255,.35) 48%, rgba(0,0,0,.08) 68%, rgba(0,0,0,.5)); }
+  .splitter .marquee--back::after { left: auto; right: calc(var(--unroll) * 100%); box-shadow: -8px 6px 14px rgba(0,0,0,.35); }
   .marquee-track--rev { animation-direction: reverse; }
   .marquee-track { display: flex; flex: none; animation: marquee 40s linear infinite; }
   .marquee-track span { flex: none; display: flex; align-items: center; gap: 48px; padding-right: 48px; white-space: nowrap; }
   .marquee b { font: 400 17px/1 "Bebas Neue", sans-serif; letter-spacing: .01em; }
   .marquee b i { font: 400 3.4em/1 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; margin-left: -.05em; vertical-align: -.2em; }
   .marquee small { font: 400 15px/1 "Raleway", sans-serif; text-transform: uppercase; }
+  .splitter .marquee b { font-size: 25px; } .splitter .marquee small { font-size: 22px; } /* sized up with the thicker strips */
+  .splitter .marquee-track span { gap: 64px; padding-right: 64px; }
   @keyframes marquee { to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
   .plan h2, .fame h2 { display: flex; justify-content: center; align-items: baseline; gap: .1em; margin: calc(13 * var(--vh)) 0 calc(9 * var(--vh));
     font: 400 clamp(64px, min(8.5vw, calc(15 * var(--vh))), 220px)/.8 "Bebas Neue", sans-serif; text-transform: uppercase; }
   .plan h2 em, .fame h2 em { font: 400 1.45em/.5 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none; }
-  .plan .aw-grid { margin: 0 6.3vw; }
   @media (max-width: 1000px) { .plan { height: auto; min-height: calc(100 * var(--vh)); } }
 
   /* hall of fame: full-bleed dimmed photo, heading low, thumbnails that switch the photo */
@@ -488,20 +605,18 @@
   @media (prefers-reduced-motion: reduce) { .fame-bg.on { transition: none; } }
   .fame::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .42); z-index: -1; }
   /* layout off the 1469px-wide reference: widths in vw, heights in vh */
-  .fame-top { position: absolute; top: calc(4.8 * var(--vh)); left: 50%; transform: translateX(-50%); margin: 0; text-align: center;
+  .fame-top { position: absolute; top: calc(11 * var(--vh)); left: 50%; transform: translateX(-50%); margin: 0; text-align: center;
     font: 400 max(9px, .62vw)/1.25 "Raleway", sans-serif; }
-  .fame-star { position: absolute; top: calc(5.3 * var(--vh)); width: max(10px, .85vw); transform: translateX(-50%); }
+  .fame-star { position: absolute; top: calc(11.5 * var(--vh)); width: max(10px, .85vw); transform: translateX(-50%); }
   .fame-star svg { display: block; width: 100%; height: auto; }
-  .fame-mark { position: absolute; top: calc(27 * var(--vh)); left: 50%; width: max(28px, 2.4vw); transform: translateX(-50%); }
-  .fame-ring { position: absolute; left: 30vw; top: calc(38.4 * var(--vh)); width: 52.4vw; height: calc(34 * var(--vh)); color: rgba(255, 255, 255, .28); pointer-events: none; }
+  .fame-ring { position: absolute; left: 50%; top: 38%; width: 118%; height: 175%; transform: translate(-50%, -50%); color: rgba(255, 255, 255, .28); pointer-events: none; } /* centred on the heading (in .fame-head); "Fame" rises above the box, so a little high */
   .fame-head { position: relative; display: inline-block; }
-  .fame .fame-meta { display: flex; justify-content: space-between; margin: 0 0 .4vw .1vw; font: 400 2.9vw/1 "Bebas Neue", sans-serif; text-transform: uppercase; }
-  .fame .fame-head h2 { display: block; margin: 0; font: 400 10.9vw/.8 "Bebas Neue", sans-serif; text-transform: uppercase; white-space: nowrap; }
+  .fame .fame-head h2 { display: block; margin: 0; font: 400 7.6vw/.8 "Bebas Neue", sans-serif; text-transform: uppercase; white-space: nowrap; }
   /* the script word swings over "of" with a dark keyline, so it cuts through it */
   .fame .fame-head h2 em { display: inline; margin-left: -.45em; font: 400 1.85em/0 "filmotype-yale", "Pinyon Script", cursive; font-style: normal; text-transform: none;
     vertical-align: -.03em; /* inline with no line height: the tall script doesn't push the date line up */ -webkit-text-stroke: .012em rgba(0, 0, 0, .55); paint-order: stroke fill; }
-  .fame-thumbs { display: flex; gap: 1.56vw; margin-top: calc(3.4 * var(--vh)); }
-  .fame-thumbs button { width: 14.1vw; aspect-ratio: 207 / 138; padding: 0; border: 0; border-radius: 0; overflow: hidden; cursor: pointer; background: none;
+  .fame-thumbs { display: flex; gap: 1.1vw; margin-top: calc(3.4 * var(--vh)); }
+  .fame-thumbs button { width: 9.8vw; aspect-ratio: 207 / 138; padding: 0; border: 0; border-radius: 0; overflow: hidden; cursor: pointer; background: none;
     opacity: .82; outline: 1px solid transparent; outline-offset: 3px; transition: opacity .3s, outline-color .3s; }
   .fame-thumbs button:hover, .fame-thumbs button:focus-visible { opacity: 1; }
   .fame-thumbs button[aria-pressed="true"] { opacity: 1; outline-color: rgba(255, 255, 255, .7); }
@@ -517,8 +632,7 @@
     .fame-foot > p:not(.fame-blurb), .fame-star, .fame-ring { display: none; }
     .fame-foot { grid-template-columns: 1fr; }
     .fame-foot .fame-blurb { max-width: none; }
-    .fame .fame-meta { font-size: 5vw; }
-    .fame .fame-head h2 { font-size: 15vw; }
+    .fame .fame-head h2 { font-size: 11vw; }
   }
   /* card photos (cards-fx.js): scaled up a little so the scroll parallax (--py) never shows an edge; the hover
      glass canvas sits over the photo */
@@ -625,8 +739,11 @@
   @media (prefers-reduced-motion: reduce) { .layer-in, .reel video, .foot-deco svg, .contact h2 em { transform: none; } .band-track { transform: translateX(-33.333%); } .foot-tags { transform: translateY(-62%); } }
 </style>
 <link rel="stylesheet" href="assets/lenis.css">
-<script>/* variation: ?sky shares the rooftop's pinned sky with the events section (see .sky-flow) */
-if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("sky-flow");</script>
+<script src="assets/lenis.min.js"></script>
+<!-- scroll handlers subscribe to lenis (not the native scroll event, a frame late): they run in the frame it scrolls -->
+<script>window.lenis = new Lenis({ autoRaf: true });</script>
+<script>/* the rooftop's pinned sky shared with the events section (.sky-flow), the default; ?nosky for the old page */
+if (!/[?&]nosky\b/.test(location.search)) document.documentElement.classList.add("sky-flow");</script>
 </head>
 <body>
 
@@ -675,9 +792,6 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
 
 <div class="seam" id="seamInviteRooftop" aria-hidden="true"></div>
 <section class="experiences" data-view="photos">
-  <div class="ev-toggle exp-view" role="group" aria-label="Card style">
-    <button class="roll" type="button" data-view="photos" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Photos</span><span class="roll-face roll-under" aria-hidden="true">Photos</span></span></button><button class="roll" type="button" data-view="window" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Windows</span><span class="roll-face roll-under" aria-hidden="true">Windows</span></span></button>
-  </div>
   <h2><em class="pen" style="--pen-delay: 0s">Rooftop</em> <span class="w" style="--i: 6">Experiences</span></h2>
   <div class="exp-grid">
     <a class="exp-card" href="#">
@@ -698,14 +812,11 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
 </section>
 
 <div class="seam" id="seamRooftopEvents" aria-hidden="true"></div>
-<section class="events" id="events" data-mode="day" data-cards="poster">
+<section class="events" id="events" data-mode="day" data-cards="ticket">
   <div class="ev-head">
     Events
     <div class="ev-toggle" role="group" aria-label="Show">
       <button class="roll" type="button" data-mode="day" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Day</span><span class="roll-face roll-under" aria-hidden="true">Day</span></span></button><button class="roll" type="button" data-mode="nightlife" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Nightlife</span><span class="roll-face roll-under" aria-hidden="true">Nightlife</span></span></button>
-    </div>
-    <div class="ev-toggle ev-view" role="group" aria-label="Card style">
-      <button class="roll" type="button" data-cards="poster" aria-pressed="true"><span class="roll-cube"><span class="roll-face">Poster</span><span class="roll-face roll-under" aria-hidden="true">Poster</span></span></button><button class="roll" type="button" data-cards="ticket" aria-pressed="false"><span class="roll-cube"><span class="roll-face">Ticket</span><span class="roll-face roll-under" aria-hidden="true">Ticket</span></span></button>
     </div>
     <a class="ev-all roll" href="#"><span class="roll-cube"><span class="roll-face"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</span><span class="roll-face roll-under" aria-hidden="true"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>All Events</span></span></a>
   </div>
@@ -780,28 +891,35 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
     <a class="ev-all roll" href="#"><span class="roll-cube"><span class="roll-face"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</span><span class="roll-face roll-under" aria-hidden="true"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg>Learn More</span></span></a>
   </div>
   <h2><span>After</span> <em>Work</em></h2>
-  <div class="aw-grid">
-    <!-- shortcut: first three photos are stand-ins from assets; swap in the martini / jazz / comedy shots when you have them -->
-    <a class="aw-card" href="#">
-      <figure><img src="assets/685d43d30cc893242cfc9388_deck section.avif" alt="Martini Power Hour" loading="lazy"></figure>
-      <h3>Martini Power Hour</h3>
-      <p>Thursday – Sunday, 5–8 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Gotham Jazz" loading="lazy"></figure>
-      <h3>Gotham Jazz</h3>
-      <p>Every Wednesday, 7 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/686260aef43c3164c151821f_MAR24_VCO_EVENT007.avif" alt="Comedy Nights" loading="lazy"></figure>
-      <h3>Comedy Nights</h3>
-      <p>Every Friday, 9:00 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/6a8f3f3e2f5b0aadfecd1439_Sinatra website.avif" alt="Sinatra Under the Stars" loading="lazy"></figure>
-      <h3>Sinatra</h3>
-      <p>Every Friday, 8:30 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
-    </a>
+  <div class="aw-grid aw-cases">
+    <div class="aw-ring">
+      <!-- shortcut: first three photos are stand-ins from assets; swap in the martini / jazz / comedy shots when you have them -->
+      <a class="aw-card" href="#">
+        <figure><img src="assets/685d43d30cc893242cfc9388_deck section.avif" alt="Martini Power Hour" loading="lazy"></figure>
+        <h3>Martini Power Hour</h3>
+        <p>Thursday – Sunday, 5–8 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Gotham Jazz" loading="lazy"></figure>
+        <h3>Gotham Jazz</h3>
+        <p>Every Wednesday, 7 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/686260aef43c3164c151821f_MAR24_VCO_EVENT007.avif" alt="Comedy Nights" loading="lazy"></figure>
+        <h3>Comedy Nights</h3>
+        <p>Every Friday, 9:00 PM<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/6a8f3f3e2f5b0aadfecd1439_Sinatra website.avif" alt="Sinatra Under the Stars" loading="lazy"></figure>
+        <h3>Sinatra</h3>
+        <p>Every Friday, 8:30 PM – Late<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></p>
+      </a>
+    </div>
+  </div>
+  <div class="aw-caption">
+    <button class="aw-prev" type="button" aria-label="Previous event"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div aria-live="polite"><small></small><strong></strong></div>
+    <button class="aw-next" type="button" aria-label="Next event"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
   </div>
 </section>
 <div class="splitter" aria-label="Escape from Reality, SN NYC, 112 W 25th St">
@@ -818,23 +936,30 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
   <!-- shortcut: background and card photos are stand-ins from assets; swap in the champagne tower and event shots -->
   <img src="assets/68ca36c51210157235b7da9b_events-bg.avif" alt="" loading="lazy">
   <h2><span>Plan Your</span> <em>Event</em></h2>
-  <div class="aw-grid">
-    <a class="aw-card" href="#">
-      <figure><img src="assets/68ca31b5d1fbf927412bdb80_vibe-bg.avif" alt="Corporate event at Somewhere Nowhere" loading="lazy"></figure>
-      <h3>Corporate Events</h3>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Social gathering on the rooftop" loading="lazy"></figure>
-      <h3>Social Gathering</h3>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/68bebdb86e6a475677c6ee02_s2-bg.avif" alt="Engagement celebration" loading="lazy"></figure>
-      <h3>Engagements &amp; Proposals</h3>
-    </a>
-    <a class="aw-card" href="#">
-      <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Brand and product launch" loading="lazy"></figure>
-      <h3>Brand &amp; Product Launch</h3>
-    </a>
+  <div class="aw-grid aw-cases">
+    <div class="aw-ring">
+      <a class="aw-card" href="#">
+        <figure><img src="assets/68ca31b5d1fbf927412bdb80_vibe-bg.avif" alt="Corporate event at Somewhere Nowhere" loading="lazy"></figure>
+        <h3>Corporate Events</h3>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/6902c91ea4cdba064b712a20_Summer Rooftop Venue Photo.avif" alt="Social gathering on the rooftop" loading="lazy"></figure>
+        <h3>Social Gathering</h3>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/68bebdb86e6a475677c6ee02_s2-bg.avif" alt="Engagement celebration" loading="lazy"></figure>
+        <h3>Engagements &amp; Proposals</h3>
+      </a>
+      <a class="aw-card" href="#">
+        <figure><img src="assets/68232c35a294b6152b6012d3_Frame 4.avif" alt="Brand and product launch" loading="lazy"></figure>
+        <h3>Brand &amp; Product Launch</h3>
+      </a>
+    </div>
+  </div>
+  <div class="aw-caption">
+    <button class="aw-prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div aria-live="polite"><small></small><strong></strong></div>
+    <button class="aw-next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
   </div>
 </section>
 <section class="fame" id="fame">
@@ -847,10 +972,8 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
   <img class="fame-bg" src="assets/6839b1eeaee763c02f57976e_Box 2- Image1 1.avif" alt="">
   <p class="fame-top">On Friday, February 28th, Forest Down<br>Under presents</p>
   <span class="fame-star" style="left: 23.6vw"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span><span class="fame-star" style="left: 76.7vw"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 0C12.7 8 16 12 24 13C16 14 12.7 18 12 26C11.3 18 8 14 0 13C8 12 11.3 8 12 0Z"/></svg></span>
-  <img class="fame-mark" src="assets/6823069f5197885776e511ae_Group 427324402.avif" alt="">
-  <svg class="fame-ring" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="400" cy="150" rx="398" ry="148" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
   <div class="fame-head">
-    <p class="fame-meta"><span>26.02</span><span>Gotham Jazz</span></p>
+    <svg class="fame-ring" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="400" cy="150" rx="398" ry="148" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
     <h2><span>Hall of</span><em>Fame</em></h2>
   </div>
   <div class="fame-thumbs" role="group" aria-label="Photos">
@@ -942,7 +1065,7 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
       });
     };
     new ResizeObserver(() => { stick(); update(); }).observe(document.querySelector(".outro"));
-    addEventListener("scroll", update, { passive: true });
+    lenis.on("scroll", update);
     // no mail server here: the form opens the visitor's mail app, addressed to the venue
     document.querySelector(".contact-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -953,6 +1076,156 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
   })();
 </script>
 <script>
+  // after work -> plan (CSS: .plan, .splitter). s: px scrolled since after work's foot reached the screen's foot; the
+  // runway R (plan's top margin + a screen) ends with plan's top at the screen's top, so everything lets go in place.
+  // First UNROLL of it the strips unroll across the middle; then they part to the screen's edges (and past them,
+  // wholly off it) and plan opens between them, along edges at their mean tilt.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const plan = document.getElementById("plan"), aw = document.getElementById("afterwork"), splitter = document.querySelector(".splitter");
+    const back = splitter.querySelector(".marquee--back"), front = splitter.querySelector(".marquee:not(.marquee--back)");
+    const OUT = 0.06, UNROLL = 0.4, TILT = Math.tan(4.25 * Math.PI / 180); // between the strips' 3 and 5.5deg
+    const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (t) => t * t * (3 - 2 * t);
+    let planShift = 0, gateRaf = 0, unrolledAt = Infinity;
+    const GATE_EASE = 450; // ms: the strips', then plan's, catch-up once allowed (short: the page has usually stopped by then)
+    // the layout, measured on resize or when the page's height changes (never per frame: no forced layouts while
+    // scrolling): page tops by offsetTop, which leaves out the holds' translates
+    const fame = document.getElementById("fame");
+    const pageTop = (el) => { let y = 0; for (; el; el = el.offsetParent) y += el.offsetTop; return y; };
+    let m = {};
+    const measure = () => { m = { invite: pageTop(document.getElementById("invite")), split: pageTop(splitter), plan: pageTop(plan), fame: pageTop(fame), planH: plan.offsetHeight,
+      planMT: parseFloat(getComputedStyle(plan).marginTop), fameMT: parseFloat(getComputedStyle(fame).marginTop) }; };
+    measure();
+    const put = (el, k, v) => { // a style, written only when it changes (custom properties too)
+      const c = el._put ??= {};
+      if (c[k] === v) return; c[k] = v;
+      if (k.startsWith("--")) el.style.setProperty(k, v); else el.style[k] = v;
+    };
+    const run = () => {
+      const h = innerHeight, w = innerWidth, y = scrollY;
+      const foot = m.split - y; // after work's foot, unheld (the splitter never moves)
+      const P = m.plan - y; // plan's top, unheld
+      // first OUT of a screen: after work's heading, cases and caption leave (.out, CSS, over a set time); then the
+      // strips unroll over UNROLL of the rest; then they part
+      const R = h + m.planMT, O = h * OUT, U = (R - O) * UNROLL;
+      const s = h - foot, held = s > 0 && s < R;
+      put(aw, "transform", held ? `translateY(${s.toFixed(1)}px)` : ""); // its foot stays on the screen's foot
+      planShift = held ? -P : 0; // at the screen's top
+      put(plan, "translate", planShift ? `0 ${planShift.toFixed(1)}px` : "");
+      // in order, however fast the scroll: the strips wait till the cases have left (aw.awGoneAt: the carousel says
+      // when, its reveal first finished), plan's opening till both strips are wholly unrolled; each gate then eases
+      // (GATE_EASE) up to wherever the scroll has got to, so nothing shows early or pops
+      const out = s > h * 0.04, now = performance.now();
+      aw.classList.toggle("out", out);
+      const gate = out ? ease(clamp((now - (aw.awGoneAt ?? Infinity)) / GATE_EASE)) : 0;
+      const uf = gate * ease(clamp((s - O) / (U * 0.8))), ub = gate * ease(clamp((s - O - U * 0.2) / (U * 0.8)));
+      put(front, "--unroll", uf.toFixed(4));
+      put(back, "--unroll", ub.toFixed(4));
+      if (ub < 0.999) unrolledAt = Infinity; else if (unrolledAt === Infinity) unrolledAt = now;
+      const gate2 = ease(clamp((now - unrolledAt) / GATE_EASE));
+      const qs = ease(clamp((s - O - U) / (R - O - U))), q = gate2 * qs; // parting
+      if (out && (gate < 1 || (qs > 0 && gate2 < 1)) && !gateRaf) gateRaf = requestAnimationFrame(() => { gateRaf = 0; run(); }); // keep opening, scroll or not
+      const dx = TILT * w / 2, mid = h / 2 - Math.min(0, s) - Math.max(0, s - R); // where they meet: moves with after work before, plan after
+      // each strip goes wholly off the screen: half the screen, plus its own tilt's rise over its half-length (60vw),
+      // plus its half-thickness, the script word and its shadow
+      const off = (deg) => q * (h / 2 + Math.tan(deg * Math.PI / 180) * 0.6 * w + 130);
+      const G = 46; // px each strip's centre lies off the middle, unrolled: two bands, not one doubled
+      const top = mid - G - off(3), bottom = mid + G + off(5.5), shut = G * (1 - q); // plan's opening starts shut between them
+      put(front, "--dy", `${(top - foot).toFixed(1)}px`);
+      put(back, "--dy", `${(bottom - foot).toFixed(1)}px`);
+      const open = s < R || q < 1; // a jump past the runway still waits for the strips and the opening
+      put(splitter, "visibility", open ? "" : "hidden"); // gone for good once plan lets go
+      put(plan, "clipPath", open ? `polygon(0 ${(top + shut + dx).toFixed(1)}px, 100% ${(top + shut - dx).toFixed(1)}px, 100% ${(bottom - shut - dx).toFixed(1)}px, 0 ${(bottom - shut + dx).toFixed(1)}px)` : "");
+      if (q > 0.6) plan.classList.add("in"); else if (q <= 0) plan.classList.remove("in"); // heading and cards, after the photo
+    };
+    lenis.on("scroll", run); run();
+
+    // plan -> hall of fame. s2: px scrolled since plan let go at the screen's top; the runway R2 (plan's height +
+    // fame's top margin) ends with fame's top at the screen's top. Over it plan holds and hall of fame lies over it,
+    // held at the screen's top: plan's heading leaves, then its cases travel off; fame's first photo wipes in from
+    // the left as the trail goes right; then fame's text, then its thumbnails one by one. Scroll back: it rewinds.
+    const pH2 = plan.querySelector(":scope > h2");
+    const fText = [...fame.querySelectorAll(".fame-top, .fame-star, .fame-ring, .fame-head, .fame-foot")];
+    const fThumbs = [...fame.querySelectorAll(".fame-thumbs button")]; // the buttons, so the picked one's outline goes with its photo
+    const span = (v, a, b) => ease(clamp((v - a) / (b - a)));
+    const veil = (el, k, dy) => { // k: 0 as it is (its CSS, transitions and all) .. 1 gone, dy px away, blurred
+      put(el, "transition", k ? "none" : "");
+      put(el, "opacity", k ? (1 - k).toFixed(3) : "");
+      put(el, "translate", k ? `0 ${(k * dy).toFixed(1)}px` : "");
+      put(el, "filter", k ? `blur(${(k * 12).toFixed(1)}px)` : "");
+    };
+    let fameShift = 0, wasHeld = false, gateRaf2 = 0, wipe = 0, wipeAt = 0;
+    const WIPE = 1600; // ms: fame's photo wipes in left to right as plan's trail travels off right (its OUT_TIME)
+    const run2 = () => {
+      const F = m.fame - scrollY; // fame's top, unheld
+      const R2 = m.planH + m.fameMT, s2 = R2 - F;
+      const held = s2 > 0 && s2 < R2, p = clamp(s2 / R2);
+      put(plan, "transform", held ? `translateY(${s2.toFixed(1)}px)` : ""); // at the screen's top
+      fameShift = held ? -F : 0;
+      put(fame, "translate", fameShift ? `0 ${fameShift.toFixed(1)}px` : "");
+      if (held && !wasHeld) fame.dispatchEvent(new Event("fame-reset"));
+      fame.classList.toggle("held", held); wasHeld = held; // its carousel waits
+      // plan rests (to 0.08), then its heading leaves and its cases travel off
+      veil(pH2, span(p, 0.08, 0.2), -60);
+      plan.classList.toggle("cards-out", p > 0.14); // the cases travel off, over a fixed time (carousel script)
+      // fame's photo wipes in from the left as plan's trail sets off to the right, over the trail's time (and back
+      // out as it returns), however fast the scroll; then, once the cases have left (plan.awGoneAt), its text and
+      // thumbnails, eased (GATE_EASE) up to wherever the scroll has got to
+      const now = performance.now(), dt = wipeAt ? now - wipeAt : 0; wipeAt = now;
+      const leaveAt = plan.awLeaveAt ?? Infinity, want = p > 0.14 && now >= leaveAt ? 1 : 0;
+      wipe = want > wipe ? Math.min(want, wipe + dt / WIPE) : Math.max(want, wipe - dt / WIPE);
+      const gate3 = p > 0.14 ? ease(clamp((now - (plan.awGoneAt ?? Infinity)) / GATE_EASE)) : 0;
+      const pf = Math.min(p, 0.3 + Math.max(0, p - 0.3) * gate3); // the text's and thumbnails' progress, held back by the gate
+      const busy = wipe !== want || (p > 0.14 && want === 0 && leaveAt < Infinity) || (p > 0.3 && gate3 < 1);
+      if (busy) { if (!gateRaf2) gateRaf2 = requestAnimationFrame(() => { gateRaf2 = 0; run2(); }); } else wipeAt = 0; // keep going, scroll or not
+      const b = ease(wipe);
+      put(fame, "clipPath", p < 1 || b < 1 ? `inset(0 ${((1 - b) * 100).toFixed(2)}% 0 0)` : "");
+      fText.forEach((el, i) => veil(el, 1 - span(pf, 0.3 + i * 0.04, 0.5 + i * 0.04), 40));
+      fThumbs.forEach((el, i) => veil(el, 1 - span(pf, 0.55 + i * 0.05, 0.67 + i * 0.045), 30));
+    };
+    lenis.on("scroll", run2); run2();
+    // re-measured when the window or the page's height changes (photos loading, fonts), then both re-run
+    let remeasure = 0;
+    const again = () => { cancelAnimationFrame(remeasure); remeasure = requestAnimationFrame(() => { measure(); run(); run2(); }); };
+    addEventListener("resize", again); new ResizeObserver(again).observe(document.body);
+
+    // magnetic snap: the page never rests part-way through a transition. Its rests: the hero, join us, the rooftop at
+    // rest, the tickets centred, after work played in, plan open, hall of fame complete. When the scroll stops between
+    // two of them it glides on to the next one the way it was going (or back to the one it's just past, if that's
+    // within PULL); past hall of fame it scrolls freely
+    const rests = () => {
+      const h = innerHeight, R = h + m.planMT, R2 = m.planH + m.fameMT;
+      const a = m.split - h, b = m.fame - R2; // s = 0; s2 = 0 (= a + R)
+      const sky = document.getElementById("afterwork").skySnaps ?? []; // the rooftop at rest, the tickets centred, after work played in (sky script)
+      return [0, m.invite, ...sky, a + R, b + R2 * 0.92].sort((p, q) => p - q);
+    };
+    const PULL = 0.2; // of a screen
+    // a glide down never outruns a timed step: it stops where one starts (after work's cases leaving, before the
+    // strips; plan's cases leaving and fame's photo wiping in, before fame's text), waits for it, then carries on,
+    // so the scroll drives the rest as it goes
+    const gates = () => {
+      const h = innerHeight, R = h + m.planMT, R2 = m.planH + m.fameMT, a = m.split - h, b = m.fame - R2, now = performance.now();
+      return [{ at: a + h * OUT + 2, ready: now >= (aw.awGoneAt ?? Infinity) },
+        { at: b + R2 * 0.14 + 4, ready: now >= (plan.awGoneAt ?? Infinity) }];
+    };
+    let rest = 0, dir = 1;
+    const settle = () => {
+      const y = scrollY, r = rests(), h = innerHeight;
+      if (y > r[r.length - 1] + 2) return; // past the sequences
+      const atGate = dir > 0 && gates().find((g) => !g.ready && Math.abs(g.at - y) <= 3);
+      if (atGate) { rest = setTimeout(settle, 100); return; } // waiting on a timed step
+      if (r.some((t) => Math.abs(t - y) <= 2) && !gates().some((g) => Math.abs(g.at - y) <= 3)) return; // on a rest already
+      const next = r.find((t) => t > y + 2) ?? y, prev = [...r].reverse().find((t) => t < y - 2) ?? y;
+      const behind = dir > 0 ? prev : next, ahead = dir > 0 ? next : prev;
+      let to = Math.abs(behind - y) < h * PULL ? behind : ahead;
+      if (to > y) { const g = gates().find((g) => !g.ready && g.at > y + 3 && g.at < to - 2); if (g) to = g.at; } // stop at a timed step first
+      lenis.scrollTo(to, { duration: Math.min(2, 0.7 + Math.abs(to - y) / h * 0.35), easing: (t) => 1 - (1 - t) ** 3 });
+    };
+    lenis.on("scroll", (e) => {
+      if (e.direction) dir = e.direction;
+      clearTimeout(rest);
+      rest = setTimeout(settle, 160); // no scroll for a moment: at rest
+    });
+  }
   // Plan Your Event: its photo drifts against the scroll, so the strips on the boundary seem to float over it
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const plan = document.getElementById("plan"), photo = plan.querySelector(":scope > img");
@@ -960,15 +1233,198 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
       const r = plan.getBoundingClientRect(), k = (r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2 + r.height / 2); // -1..1
       photo.style.setProperty("--py", `${(-k * 0.08 * r.height).toFixed(1)}px`);
     };
-    addEventListener("scroll", update, { passive: true }); update();
+    lenis.on("scroll", update); update();
   }
 </script>
 <script>
-  // rooftop view switcher: photos (default) or windows
-  document.querySelectorAll(".exp-view button").forEach((b, _, all) => b.addEventListener("click", () => {
-    all.forEach(x => x.setAttribute("aria-pressed", x === b));
-    document.querySelector(".experiences").dataset.view = b.dataset.view;
-  }));
+  // CD-case carousel, After Work and Plan Your Event (CSS: .aw-ring): a row with two ends, first to last (no looping round). Each case gets --d,
+  // its place from the middle one; arrows step it (each greyed out at its end), a click on a side case brings that
+  // one to the middle, a click on the middle one follows its link.
+  // Hover, as in a CD gallery: the case under the cursor eases (10/s) to lean toward it, 0.21 rad at most; a fast sweep
+  // across a case gives it a springy push and twist that damp out; a press pushes it in, tipped about the point
+  // pressed. One frame loop, running only while some case is still moving.
+  // awCarousel(sec, outClass, animated): sec plays in with .in and leaves with outClass; animated: the reveal runs
+  const awCarousel = (sec, outClass, animated) => {
+    const after = sec, ring = after.querySelector(".aw-ring");
+    const cards = [...ring.querySelectorAll(".aw-card")], originals = cards, N = cards.length;
+    cards.forEach((c) => c.insertAdjacentHTML("beforeend", '<span class="aw-edge l" aria-hidden="true"></span><span class="aw-edge r" aria-hidden="true"></span>')); // its side faces (CSS)
+    const prev = after.querySelector(".aw-prev"), next = after.querySelector(".aw-next");
+    const meta = after.querySelector(".aw-caption small"), title = after.querySelector(".aw-caption strong"), last = cards.map(() => 0);
+    let cur = 0, settle = 0;
+    const show = (to) => {
+      clearTimeout(settle);
+      cur = Math.max(0, Math.min(N - 1, to));
+      prev.disabled = cur === 0; next.disabled = cur === N - 1;
+      cards.forEach((c, i) => {
+        const d = i - cur;
+        c.style.transition = "";
+        c.style.visibility = Math.abs(d) >= 3 && Math.abs(last[i]) >= 3 ? "hidden" : ""; // settled off screen (near the camera there: big layers for nothing)
+        c.style.setProperty("--d", d); last[i] = d;
+        c.tabIndex = i === cur ? 0 : -1;
+      });
+      title.textContent = cards[cur].querySelector("h3").textContent;
+      meta.textContent = cards[cur].querySelector("p")?.textContent ?? "";
+    };
+    prev.addEventListener("click", () => show(cur - 1));
+    next.addEventListener("click", () => show(cur + 1));
+    // the keyboard's left / right arrows step it while its section fills the screen's middle and is showing (not
+    // while typing, or with a modifier held)
+    addEventListener("keydown", (e) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.target.closest("input, textarea, select, [contenteditable]")) return;
+      const r = after.getBoundingClientRect();
+      if (r.top > innerHeight / 2 || r.bottom < innerHeight / 2 || after.classList.contains(outClass)) return;
+      if (animated && !after.classList.contains("in")) return;
+      e.preventDefault();
+      show(cur + (e.key === "ArrowRight" ? 1 : -1));
+    });
+
+    const TILT = 0.21, rad = (r) => `${(r * 180 / Math.PI).toFixed(2)}deg`;
+    const st = cards.map(() => ({ hover: 0, px: 0, py: 0, rx: 0, ry: 0, vx: 0, vy: 0, z: 0, vz: 0 }));
+    let hovered = -1, raf = 0, then = 0, lastMove = { x: 0, y: 0, t: 0, vx: 0, vy: 0 };
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, canHover = matchMedia("(hover: hover)").matches;
+    const frame = (now) => {
+      const dt = Math.min(0.05, (now - (then || now)) / 1000); then = now;
+      const u = cards[0].offsetWidth / 2; let busy = false;
+      cards.forEach((c, i) => {
+        const k = st[i];
+        k.hover += ((i === hovered ? 1 : 0) - k.hover) * Math.min(1, dt * 10);
+        const damp = Math.exp(-4.5 * dt), pull = Math.min(1, dt * 3.4); // pushes: velocities die away, the offsets spring back
+        k.rx += k.vx * dt; k.vx *= damp; k.rx -= k.rx * pull;
+        k.ry += k.vy * dt; k.vy *= damp; k.ry -= k.ry * pull;
+        k.z += k.vz * dt; k.vz *= damp; k.z -= k.z * pull;
+        const rx = k.rx - k.hover * TILT * k.py, ry = k.ry + k.hover * TILT * k.px; // leaning toward the cursor
+        const moving = k.hover > 0.001 || Math.abs(k.rx) + Math.abs(k.ry) + Math.abs(k.vx) + Math.abs(k.vy) + Math.abs(k.z) + Math.abs(k.vz) > 1e-3;
+        if (moving || c.style.getPropertyValue("--rx")) {
+          c.style.setProperty("--rx", moving ? rad(rx) : ""); c.style.setProperty("--ry", moving ? rad(ry) : "");
+          c.style.setProperty("--pz", moving ? `${(k.z * u).toFixed(1)}px` : "");
+        }
+        busy ||= moving;
+      });
+      raf = busy ? requestAnimationFrame(frame) : 0;
+      if (!busy) then = 0;
+    };
+    const wake = () => { if (!raf && !still) raf = requestAnimationFrame(frame); };
+    cards.forEach((c, i) => {
+      c.addEventListener("pointermove", (e) => {
+        const r = c.getBoundingClientRect(), k = st[i];
+        k.px = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1));
+        k.py = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1));
+        wake();
+      });
+      c.addEventListener("pointerenter", () => { // swept across fast: a push and a twist along the sweep
+        if (canHover) hovered = i;
+        const { vx, vy } = lastMove, speed = Math.hypot(vx, vy), cap = (v, m) => Math.max(-m, Math.min(m, v));
+        if (speed > 900) { st[i].vy += cap(vx * 0.0006, 0.4); st[i].vx -= cap(vy * 0.0006, 0.4); }
+        wake();
+      });
+      c.addEventListener("pointerleave", () => { if (hovered === i) hovered = -1; wake(); });
+      c.addEventListener("pointerdown", (e) => { // pressed in, tipped about the point pressed
+        const r = c.getBoundingClientRect(), k = st[i];
+        k.vz -= 0.55; k.vy += ((e.clientX - r.left) / r.width * 2 - 1) * 1.5; k.vx -= ((e.clientY - r.top) / r.height * 2 - 1) * 1.5;
+        wake();
+      });
+      c.addEventListener("click", (e) => { if (i !== cur) { e.preventDefault(); show(i); } });
+    });
+    addEventListener("pointermove", (e) => { // the pointer's speed, px/s, for the sweeps
+      const t = e.timeStamp, dt = (t - lastMove.t) / 1000;
+      if (dt > 0) lastMove = { x: e.clientX, y: e.clientY, t, vx: (e.clientX - lastMove.x) / dt, vy: (e.clientY - lastMove.y) / dt };
+    }, { passive: true });
+    // drag to spin: the trail follows the pointer (one case per STEP px, about a case's spacing on screen), the
+    // places continuous while held; let go and it carries on with the flick, snapping to the nearest case. A drag
+    // that moved isn't a click (no link, no bringing forward); vertical moves stay the page's scroll (touch-action).
+    const box = after.querySelector(".aw-cases");
+    let drag = null;
+    const placeAt = (pos) => cards.forEach((c, i) => {
+      const d = i - pos;
+      c.style.transition = "none"; c.style.visibility = Math.abs(d) > 3.4 ? "hidden" : "";
+      c.style.setProperty("--d", d.toFixed(4)); last[i] = d;
+    });
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      clearTimeout(settle);
+      drag = { x: e.clientX, pos: cur, at: cur, t: e.timeStamp, v: 0, moved: false, id: e.pointerId };
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 6) return;
+      if (!drag.moved) { drag.moved = true; box.setPointerCapture(e.pointerId); box.classList.add("dragging"); }
+      const STEP = cards[0].offsetWidth * 1.3, free = drag.pos - dx / STEP, dt = (e.timeStamp - drag.t) / 1000;
+      const over = free < 0 ? free : free > N - 1 ? free - (N - 1) : 0, at = free - over + over / (1 + Math.abs(over) * 2.5); // past an end: it resists
+      if (dt > 0) drag.v = drag.v * 0.6 + ((at - drag.at) / dt) * 0.4; // cases per second, smoothed
+      drag.at = at; drag.t = e.timeStamp;
+      placeAt(at);
+    });
+    const release = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null; box.classList.remove("dragging");
+      if (!d.moved) return;
+      const eat = (c) => { c.preventDefault(); c.stopPropagation(); }; // the drag's own click (comes straight after the release)
+      box.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => box.removeEventListener("click", eat, { capture: true }), 0); // none came (let go off the cases): don't eat the next
+      show(Math.round(d.at + Math.max(-2, Math.min(2, d.v * 0.25)))); // the flick carries on a little, then it snaps
+    };
+    box.addEventListener("pointerup", release);
+    box.addEventListener("pointercancel", release);
+
+    // the reveal: until after work plays in (.in) the trail waits with the last case in the middle; then it travels
+    // left to right along the arc, back through the cases, till the first settles in the middle (unwrapped places,
+    // so every case runs the same way; then show() wraps them, off screen). Scroll back and it waits again.
+    const FROM = originals.length - 1, SPIN = 2.4;
+    let spinEnd = 0, leaveAt = 0;
+    after.awGoneAt = after.awLeaveAt = Infinity; // when the cases will have left (awLeaveAt: set off) (the strips wait for it); Infinity: not leaving
+    const wait = () => { clearTimeout(settle); cards.forEach((c, i) => {
+      const d = i - FROM;
+      c.style.transition = "none"; c.style.visibility = ""; c.style.setProperty("--d", d); last[i] = d;
+    }); };
+    const spin = () => {
+      spinEnd = performance.now() + SPIN * 1000;
+      cards.forEach((c, i) => {
+        c.style.transition = `--d ${SPIN}s cubic-bezier(.65, 0, .2, 1)`;
+        last[i] += FROM; c.style.setProperty("--d", last[i]);
+      });
+      cur = 0; prev.disabled = true; next.disabled = false; title.textContent = originals[0].querySelector("h3").textContent; meta.textContent = originals[0].querySelector("p")?.textContent ?? "";
+      settle = setTimeout(() => show(0), SPIN * 1000 + 60);
+    };
+    // leaving (outClass: .out on the way to plan, .cards-out on the way to hall of fame): the trail travels on to the right till its first case is three places past
+    // the middle, off the right edge; back (.out gone), it travels in again from the right to where it was
+    const OUT_TIME = 1.6;
+    const travel = (to, time) => cards.forEach((c, i) => {
+      c.style.transition = `--d ${time}s cubic-bezier(.55, 0, .25, 1)`; c.style.visibility = "";
+      c.style.setProperty("--d", to(i)); last[i] = to(i);
+    });
+    if (animated && !still) {
+      let open = false, gone = false;
+      wait(); title.textContent = originals[0].querySelector("h3").textContent; meta.textContent = originals[0].querySelector("p")?.textContent ?? "";
+      new MutationObserver(() => {
+        const now = after.classList.contains("in"), out = after.classList.contains(outClass);
+        if (now && !open && out) { // in and out at once (a jump past it): nothing to watch, already gone
+          open = gone = true; cur = 0; clearTimeout(settle); clearTimeout(leaveAt); after.classList.add("leaving");
+          cards.forEach((c, i) => { c.style.transition = "none"; c.style.setProperty("--d", i + 3); last[i] = i + 3; });
+          after.awGoneAt = performance.now(); after.awLeaveAt = after.awGoneAt - OUT_TIME * 1000; return;
+        }
+        if (now !== open) {
+          open = now;
+          if (now) spin();
+          else { wait(); gone = false; after.awGoneAt = after.awLeaveAt = Infinity; clearTimeout(leaveAt); after.classList.remove("leaving"); } // a jump back past it: ready to play in again
+        }
+        if (!open) { after.awGoneAt = out ? performance.now() : Infinity; after.awLeaveAt = after.awGoneAt - OUT_TIME * 1000; return; } // never shown: nothing to wait for
+        if (out !== gone) {
+          gone = out; clearTimeout(leaveAt);
+          if (out) { // after the reveal has finished, never during it
+            const wait = Math.max(0, spinEnd - performance.now());
+            after.awGoneAt = performance.now() + wait + OUT_TIME * 1000; after.awLeaveAt = performance.now() + wait; // when the trail sets off
+            leaveAt = setTimeout(() => { clearTimeout(settle); after.classList.add("leaving"); travel((i) => i + 3, OUT_TIME); }, wait);
+          } else {
+            after.awGoneAt = after.awLeaveAt = Infinity; clearTimeout(settle);
+            if (after.classList.contains("leaving")) { after.classList.remove("leaving"); travel((i) => i - cur, OUT_TIME); settle = setTimeout(() => show(cur), OUT_TIME * 1000 + 60); }
+          }
+        }
+      }).observe(after, { attributes: true, attributeFilter: ["class"] });
+    } else { show(0); show(0); after.awGoneAt = 0; } // twice: the second hides the ones that start off screen; no exit to wait for
+  };
+  awCarousel(document.getElementById("afterwork"), "out", document.documentElement.classList.contains("sky-flow"));
+  awCarousel(document.getElementById("plan"), "cards-out", true); // plan plays in and out in its pinned sequences (no reduced motion)
 </script>
 <script>
   // Hall of Fame carousel: every 3s the next photo wipes in (CSS .on/.was); a thumbnail jumps to its photo and restarts the wait
@@ -981,8 +1437,13 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
       thumbs.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
       cur = i;
     };
-    const restart = () => { clearInterval(timer); if (visible) timer = setInterval(() => show((cur + 1) % imgs.length), 3000); };
-    thumbs.forEach((b, i) => b.addEventListener("click", () => { show(i); restart(); }));
+    const restart = () => { clearInterval(timer); if (visible) timer = setInterval(() => { if (!fame.classList.contains("held")) show((cur + 1) % imgs.length); }, 3000); };
+    fame.addEventListener("fame-reset", () => { show(0); restart(); }); // the plan -> fame sequence starts: its first photo
+    thumbs.forEach((b, i) => b.addEventListener("click", () => { // a picked photo wipes in from the left (the timed ones, from the right)
+      const img = imgs[i];
+      if (i !== cur) { img.style.transition = "none"; img.style.clipPath = "inset(0 100% 0 0)"; void img.offsetWidth; img.style.transition = img.style.clipPath = ""; }
+      show(i); restart();
+    }));
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; restart(); }).observe(fame);
   }
 </script>
@@ -994,14 +1455,11 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
     document.getElementById("events").dataset.mode = b.dataset.mode;
   }));
   // the heading's words switch too: "Day" presses Day, "& Nightlife" presses Nightlife (the buttons stay the keyboard way)
-  // card style switcher: poster (default) or ticket; the tickets are built from each card's own data
-  document.querySelectorAll(".ev-view button").forEach((b, _, all) => b.addEventListener("click", () => {
-    all.forEach(x => x.setAttribute("aria-pressed", x === b));
-    document.getElementById("events").dataset.cards = b.dataset.cards;
-  }));
   document.querySelectorAll(".ev-card").forEach((card) => {
     const [y, m, d] = card.querySelector("time").getAttribute("datetime").split("-");
-    const [day, time] = [...card.querySelectorAll(".ev-meta span")].map((s) => s.textContent);
+    const [, time] = [...card.querySelectorAll(".ev-meta span")].map((s) => s.textContent);
+    const at = new Date(+y, +m - 1, +d), part = (o) => at.toLocaleDateString("en-US", o);
+    const day = `${part({ weekday: "short" })} ${+d} ${part({ month: "short" })}, ${y}`; // e.g. "Sat 12 Dec, 2026"
     const h3 = card.querySelector("h3");
     h3.title = h3.textContent; // the full name, when the ticket view cuts a long one short
     h3.replaceChildren(Object.assign(document.createElement("span"), { textContent: h3.textContent })); // the clamped line box
@@ -1012,11 +1470,11 @@ if (/[?&]sky\b/.test(location.search)) document.documentElement.classList.add("s
         <div class="tk-body">
           <figure class="tk-photo"><img src="${img.getAttribute("src")}" alt="${img.alt}" loading="lazy"></figure>
           <dl class="tk-info">
-            <div><dt>Date.</dt><dd>${y}/${m}/${d}<small>${day}</small></dd></div>
-            <div><dt>Time.</dt><dd>${time}</dd></div>
+            <div><dt>${day}</dt><dd>${y}/${m}/${d}</dd></div>
+            <div><dt hidden>Time</dt><dd class="tk-time">${time}</dd></div>
           </dl>
         </div>
-        <div class="tk-stub"><b>Book Now</b><small>Doors ${time} · SN NYC</small></div>
+        <div class="tk-stub"><b>Book Now</b></div>
         </div>
       </div>`);
   });
@@ -1069,7 +1527,7 @@ import { initEventsBg } from "./events-bg.js";
 import { initCardsFx } from "./cards-fx.js";
 // ?sky: the sky's top edge over join us, as a cloud alpha (opaque below, billowing cumulus tops fraying into wisps
 // above), tileable sideways; a PNG data URL for the run's mask
-function cloudEdge(W = 1024, H = 256) {
+function cloudEdge(W = 1024, H = 256, flip = false) {
   const P = 8; // lattice cells across the tile: the noise wraps there, so the tile repeats seamlessly
   const hash = (x, y) => { const n = Math.sin(((x % P + P) % P) * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
   const noise = (x, y) => {
@@ -1089,6 +1547,11 @@ function cloudEdge(W = 1024, H = 256) {
     img.data[(y * W + x) * 4 + 3] = Math.round(a * a * (3 - 2 * a) * 255);
   }
   g.putImageData(img, 0, 0);
+  if (flip) { // solid at the top, the billows hanging down
+    const f = Object.assign(document.createElement("canvas"), { width: W, height: H }), fg = f.getContext("2d");
+    fg.scale(1, -1); fg.drawImage(c, 0, -H);
+    return f.toDataURL();
+  }
   return c.toDataURL();
 }
 // Rooftop: reveal (heading written in, cards rising out of the clouds) once it's a third in view, reset once it's
@@ -1146,32 +1609,49 @@ function cloudEdge(W = 1024, H = 256) {
     // Scroll story: the rooftop stays pinned (sticky, CSS) while its heading and cards blur, shrink toward the
     // screen's centre and fade out together; meanwhile the events scroll up over the same sky, header, "Day &
     // Nightlife" and the ticket cards (one after another) blurring in as they rise.
-    events.querySelector('.ev-view [data-cards="ticket"]')?.click();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, run = sky.closest(".sky-run"), pin = sky.parentElement;
     const after = document.getElementById("afterwork"), awVideo = after.querySelector(":scope > video");
     const edge = cloudEdge(); run.style.setProperty("--cloud-mask", `url(${edge})`);
-    // three rows of clouds on the sky's sharp foot, one above another (back highest and smallest), evenly spaced,
-    // each image at its own aspect; the back rows lag a little as the sky lifts (parallax)
+    sky.style.setProperty("--foot-mask", `url(${cloudEdge(1024, 256, true)})`); // the same edge upside down, for the sky's foot
+    document.documentElement.style.setProperty("--card-cloud", `url(${cloudEdge(512, 256)})`); // the cards' cloud edge (.aw-card)
+    // the mist seam on the sky's sharp foot, flipped (seams.js up): as the sky lifts away, fog in the clouds' colour
+    // covers its foot, fading up into the sky, and wisps trail down behind it over after work
+    // the sky's foot and its smoke ride on a copy of the pin stacked above the events (.sky-front), so the cloud
+    // bands pass over the tickets; it moves with the sky (tick)
+    const front = Object.assign(document.createElement("div"), { className: "sky-front" });
+    pin.after(front);
     const foot = Object.assign(document.createElement("div"), { className: "sky-foot" });
-    pin.append(foot);
-    const footRows = [[-12, 40, 0.1, 0.5], [-5, 46, 0.05, 0.25], [0, 52, 0, 0]].map(([dy, w, lag, phase], r) => {
-      const row = document.createElement("div"), step = w * 0.6; // vw; neighbours overlap
-      row.style.top = `${dy}vh`;
-      for (let x = -w / 2 + phase * step, c = 0; x < 100 + w / 2; x += step, c++) {
-        const b = (c + r) % 2, img = Object.assign(document.createElement("img"), { src: `assets/${b + 1}-03.png`, alt: "", decoding: "async" });
-        if (b) img.className = "b";
-        Object.assign(img.style, { width: `${w}vw`, left: `${(x - w / 2).toFixed(2)}vw`, transform: (c + r) % 3 === 2 ? "scaleX(-1)" : "" });
-        row.append(img);
-      }
-      foot.append(row);
-      return { row, lag };
+    front.append(foot);
+    // the smoke layers over the 70-tall band, each one fixed shape that only scrolls with the sky (BANDS, from the
+    // sky's foot, in vh: top = its edge, down / up = how far it reaches each way; fade: thins away as its edge nears
+    // the screen's top, else it keeps full strength and leaves with the sky)
+    const BANDS = [
+      { top: -55, down: 40, up: 20, fade: false },
+      { top: -39, down: 35, up: 35, fade: false },
+      { top: -66, down: 35, up: 25, fade: false, opacity: 0.5 }, // the top one, lighter
+    ];
+    const vh = () => (innerWidth > 760 ? Math.min(innerHeight, innerWidth) : innerHeight) / 100; // --vh, px
+    let skyLift = 0; // px the sky has lifted (tick below): the mist plays from its first move
+    const skyPaper = () => document.documentElement.classList.contains("sky-night") ? [0.275, 0.337, 0.47] : [0.961, 0.965, 0.973];
+    const layers = BANDS.map((b) => { // { el }, one seam per band
+      const el = foot.appendChild(Object.assign(document.createElement("div"), { className: "seam" }));
+      el.style.top = `calc(${b.top} * var(--vh))`;
+      if (b.opacity) el.style.opacity = b.opacity;
+      initSeam(el, { up: true, bank: false, fade: b.fade, paper: skyPaper,
+        above: () => vh() * b.down, below: () => vh() * b.up, progress: () => skyLift / (innerHeight * 1.3) });
+      return { el };
     });
-    const grid = events.querySelector(".ev-grid"), awHead = after.querySelector(":scope > .ev-head"), awH2 = after.querySelector(":scope > h2"), awGrid = after.querySelector(".aw-grid");
+    const awReveal = Object.assign(document.createElement("div"), { className: "aw-reveal" });
+    awVideo.after(awReveal); // over the video, under the text
+    const AW_FROM = -0.3, AW_TO = 1.7; // the video's reveal, over the sky's lift in screens: as its foot clears it, done before it has gone
+    initSeam(awReveal, { paper: skyPaper, above: () => 0, below: () => awReveal.clientHeight,
+      reveal: () => (skyLift / innerHeight - AW_FROM) / (AW_TO - AW_FROM) });
+    const grid = events.querySelector(".ev-grid"), awHead = after.querySelector(":scope > .ev-head"), awH2 = after.querySelector(":scope > h2");
     { // its heading writes in like the others: "After" blurs up, "Work" is penned
       const [w, pen] = [after.querySelector("h2 span"), after.querySelector("h2 em")];
       w.classList.add("w"); w.style.setProperty("--i", 1); pen.classList.add("pen"); pen.style.setProperty("--pen-delay", ".35s");
     }
-    const content = [...sec.querySelectorAll(":scope > h2, :scope > .exp-view, :scope > .exp-grid, :scope > .win-gl")];
+    const content = [...sec.querySelectorAll(":scope > h2, :scope > .exp-grid")];
     const ins = [events.querySelector(".ev-head"), events.querySelector("h2"), ...events.querySelectorAll(".ev-card")];
     const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (t) => t * t * (3 - 2 * t);
     const veilEl = (el, k, rise) => { // k: 0 clear .. 1 gone
@@ -1179,10 +1659,16 @@ function cloudEdge(W = 1024, H = 256) {
       el.style.filter = k && !reduce ? `blur(${(k * 18).toFixed(1)}px)` : "";
       el.style.translate = k && !reduce && rise ? `0 ${(k * rise).toFixed(1)}px` : "";
     };
+    let evHold = 0, skyShift = 0; // px the events are held down by (pinned), and the sky lifted by (tick)
+    const setVar = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }; // unchanged: no restyle
     const tick = () => {
+      // reads, all before any write
       const reach = parseFloat(getComputedStyle(sec).marginTop) || 0; // the sky's reach up over join us
-      const h = innerHeight, p = clamp(-(run.getBoundingClientRect().top + reach) / h); // through the pinned stretch
-      run.style.setProperty("--drift", `${(-scrollY * 0.12).toFixed(1)}px`); // the cloud edge drifts as you scroll
+      const rr = run.getBoundingClientRect(), gr = grid.getBoundingClientRect(), er = events.getBoundingClientRect();
+      const layerTops = layers.map(({ el }) => el.getBoundingClientRect().top + skyShift); // unlifted
+      const insTops = ins.map((el) => el.offsetTop);
+      const h = innerHeight, p = clamp(-(rr.top + reach) / h); // through the pinned stretch
+      if (rr.top + reach > -h && rr.top < h) setVar(run, "--drift", `${(-scrollY * 0.12).toFixed(0)}px`); // the cloud edge drifts as you scroll (only while on screen: it re-masks the whole run)
       const out = ease(clamp(p / 0.6));
       inEvents = p > 0.5; setSky(); // the rooftop mostly gone: the sky follows the events' Day/Nightlife
       for (const el of content) {
@@ -1190,32 +1676,54 @@ function cloudEdge(W = 1024, H = 256) {
         el.style.scale = out && !reduce ? (1 - 0.22 * out).toFixed(4) : "";
         el.style.transformOrigin = out ? `50% ${(h / 2 - el.offsetTop).toFixed(0)}px` : ""; // all shrink about the screen's centre
       }
-      sec.style.setProperty("--head-out", out.toFixed(3)); // its top mist band goes too
+      setVar(sec, "--head-out", out.toFixed(3)); // its top mist band goes too
       sec.style.visibility = p >= 1 ? "hidden" : ""; // fully played: nothing of it left to click under the events
-      // events -> after work (CSS above): the events scroll on; with the tickets' foot at 40% of the screen the sky
-      // starts scrolling away with them (1:1), uncovering after work, held under it at the top of the screen
-      const runBottom = run.getBoundingClientRect().bottom, foot = grid.getBoundingClientRect().bottom;
-      const tail = `${Math.max(h, 2.25 * h - (events.getBoundingClientRect().bottom - foot)).toFixed(0)}px`; // room for the sky to clear
+      // events -> after work (CSS above): once the events (day / nightlife) section's top reaches the screen's top the sky behind starts
+      // lifting away as a deeper layer (parallax), and once their bottom is half way down the events pin there (held by
+      // the scroll since, evHold). The sky's speed
+      // ramps 0 -> DEPTH over RAMP of scroll (no sudden start), then holds at DEPTH, uncovering after work, held under
+      // it at the top of the screen. Its cloud bands pass over the pinned tickets, which blur and fade into them.
+      const START = 0, PIN = h * 0.5, RAMP = h * 0.5, DEPTH = 0.6, CLEAR = h * 2.05; // CLEAR: the sky, its 70-tall cloud band and the smoke under it
+      const runBottom = rr.bottom, gFoot = gr.bottom - evHold; // unpinned
+      const evTop = er.top - evHold, evBottom = er.bottom - evHold;
+      const sEnd = CLEAR / DEPTH + RAMP / 2; // scroll from the start till the sky has cleared
+      const tail = `${Math.max(h, h - START + sEnd - (evBottom - evTop)).toFixed(0)}px`; // room for the sky to clear
       if (run.style.getPropertyValue("--tail") !== tail) run.style.setProperty("--tail", tail);
-      const lift = Math.max(0, h * 0.4 - foot), q = clamp(lift / (h * 1.6)); // 1.6: the sky, its foot and the clouds on it
+      evHold = Math.max(0, PIN - gFoot); // scroll since the pin
+      events.style.translate = evHold ? `0 ${evHold.toFixed(1)}px` : "";
+      const sc = Math.max(0, START - evTop); // scroll since the sky started
+      const lift = DEPTH * (sc < RAMP ? sc * sc / (2 * RAMP) : sc - RAMP / 2), q = clamp(lift / (h * 2.0)); // after work plays in at .7: the band mostly past
+      const gone = clamp((lift - h * 0.35) / (h * 0.5)); // the tickets into the band
+      events.style.opacity = gone ? (1 - gone).toFixed(3) : "";
+      events.style.filter = gone && !reduce ? `blur(${(gone * 14).toFixed(1)}px)` : "";
+      events.style.visibility = gone >= 1 ? "hidden" : "";
+      skyLift = lift;
       const awTop = runBottom - h;
       after.style.translate = lift > 0 && awTop > 0 ? `0 ${(-awTop).toFixed(1)}px` : "";
-      pin.style.visibility = q >= 1 ? "hidden" : "";
-      pin.style.translate = lift ? `0 ${(-Math.min(lift, h * 1.65)).toFixed(1)}px` : "";
+      skyShift = Math.min(lift, CLEAR);
+      for (const el of [pin, front]) {
+        el.style.visibility = lift >= CLEAR ? "hidden" : "";
+        el.style.translate = lift ? `0 ${(-skyShift).toFixed(1)}px` : "";
+      }
+      // the mist ends at after work's foot (from the layers' tops as just lifted)
+      layers.forEach(({ el }, i) => setVar(el, "--clip", `${(Math.min(runBottom, h) - layerTops[i] + skyShift).toFixed(1)}px`));
       const part = q;
-      for (const { row, lag } of footRows) row.style.translate = !reduce && lift ? `0 ${(lift * lag).toFixed(1)}px` : "";
       awVideo.style.scale = !reduce && q < 1 ? (1.15 - 0.15 * part).toFixed(4) : ""; // settles as it's uncovered
       // 3. after work's text and cards come forward at different depths, then play in
-      [[awHead, 60], [awH2, 120], [awGrid, 200]].forEach(([el, d]) => { el.style.translate = !reduce && part < 1 ? `0 ${((1 - part) * d).toFixed(1)}px` : ""; });
-      if (part > 0.7) after.classList.add("in"); else if (q < 0.2) after.classList.remove("in"); // replays
-      const top = events.getBoundingClientRect().top;
+      [[awHead, 60], [awH2, 120]].forEach(([el, d]) => { el.style.translate = !reduce && part < 1 ? `0 ${((1 - part) * d).toFixed(1)}px` : ""; }); // not the cases: they keep their place, only their trail moves
+      // its details play in once the video is fully revealed; scrolled back till the reveal restarts, they replay
+      // its rest points, for the magnetic snap (page px): the rooftop pinned at rest, the tickets centred on the screen (or
+      // just pinned, if that comes first), after work played in
+      after.skySnaps = [scrollY + rr.top + reach, scrollY + Math.min(gFoot - PIN, (gr.top - evHold + gFoot) / 2 - h / 2), scrollY + evTop + (h * AW_TO / DEPTH + RAMP / 2) + 4]; // +4: just past the threshold, never a pixel short
+      if (lift >= h * AW_TO) after.classList.add("in"); else if (lift <= Math.max(0, h * AW_FROM)) after.classList.remove("in");
+      const top = evTop + evHold; // as just pinned
       ins.forEach((el, i) => { // offsetTop is from .events (positioned), so the rise itself doesn't feed back
-        const at = top + el.offsetTop + Math.max(0, i - 2) * h * 0.07;
+        const at = top + insTops[i] + Math.max(0, i - 2) * h * 0.07;
         const ticket = i > 1 && events.dataset.cards === "ticket"; // tickets reveal only by unrolling (ticket-roll.js)
         veilEl(el, ticket ? 0 : ease(clamp((at - h * 0.55) / (h * 0.45))), 80); // starts as it enters the screen
       });
     };
-    addEventListener("scroll", tick, { passive: true });
+    lenis.on("scroll", tick);
     addEventListener("resize", tick);
     tick();
   }
@@ -1223,6 +1731,7 @@ function cloudEdge(W = 1024, H = 256) {
   // buffer can still be read), so it matches the clouds behind to the pixel.
   const fog = sec.querySelector(".exp-fog"), fctx = fog.getContext("2d");
   function copyFog(src) {
+    if (!fog.offsetHeight) return; // hidden (?sky)
     const k = fog.offsetHeight / sky.offsetHeight; // the band's share of the section's height
     const w = src.width, h = Math.max(1, Math.round(src.height * k));
     if (fog.width !== w || fog.height !== h) { fog.width = w; fog.height = h; }
@@ -1238,14 +1747,11 @@ for (const card of document.querySelectorAll(".exp-card")) {
   });
   card.addEventListener("pointerleave", () => { card.style.removeProperty("--mx"); card.style.removeProperty("--my"); });
 }
-initCardsFx(document.querySelectorAll(".exp-card figure, .aw-card figure"), // not the event posters: their text must stay readable
-  document.querySelectorAll(".aw-card figure")); // rooftop cards: parallax only (their hover rolls the title to Explore)
+initCardsFx(document.querySelectorAll(".exp-card figure"), []); // scroll parallax only, no hover glass; not the event posters: their text must stay readable
 import { initSvLogo } from "./sv-logo.js";
 initSvLogo(document.querySelector(".hero-badge"));
 import { initTicketRoll } from "./ticket-roll.js";
 initTicketRoll(document.querySelectorAll(".ev-ticket")); // the tickets unroll like paper as they come into view
-import { initWindows } from "./windows.js";
-initWindows(document.querySelector(".experiences"));
 if (!document.documentElement.classList.contains("sky-flow")) initEventsBg(document.getElementById("events")); // ?sky: the sky is its background
 import { initSeam } from "./seams.js";
 // video -> rooftop: mist (variation 07), white fog
@@ -1392,9 +1898,7 @@ initBird({ hero, canvas: document.getElementById("bird2"), reduceMotion, perch: 
       { el: figs[0], at: [0.5, 0.35], share: true },
       { el: figs[1], at: [0.5, 0.25], share: true },
       { el: figs[2], at: [0.5, 0.35], share: true },
-      { el: figs[2], share: true, feet: true, face: -1, // landing: on the top of the third card, facing back along the row
-        // in the window view, the apex of its arch: the window fills FILL (.94) of the card's height, centred (windows.js)
-        get at() { return [0.5, document.querySelector(".experiences").dataset.view === "window" ? 0.03 : 0]; } },
+      { el: figs[2], share: true, feet: true, face: -1, at: [0.5, 0] }, // landing: on the top of the third card, facing back along the row
     ] };
   })(),
   // then in the events section: sits on the heading's lit word ("Day" or "Nightlife", per the toggle), moving over when it changes
@@ -1486,12 +1990,10 @@ renderer.setAnimationLoop(() => {
     badge.style.transform = "none";
   };
   requestAnimationFrame(fly);
-  addEventListener("scroll", update, { passive: true });
+  lenis.on("scroll", update);
   addEventListener("resize", update);
   update();
 }
 </script>
-<script src="assets/lenis.min.js"></script>
-<script>new Lenis({ autoRaf: true });</script>
 </body>
 </html>

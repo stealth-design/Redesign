@@ -11,10 +11,11 @@
 
 const VERTEX = `#version 300 es
 uniform vec2 uSize;
+uniform float uFlip; // 1: flipped, y measured up from the canvas' bottom (up and reveal)
 out vec2 vPx;
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); // one triangle over the canvas
-  vPx = vec2(p.x, 1.0 - p.y) * uSize;
+  vPx = vec2(p.x, mix(1.0 - p.y, p.y, uFlip)) * uSize;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -23,7 +24,7 @@ void main() {
 const HEADER = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uEdge, uTravel, uProgress, uBelow, uBank;
+uniform float uEdge, uTravel, uProgress, uBelow, uBank, uUp, uFade;
 uniform vec3 uPaper;
 uniform sampler2D uHero; // contour: the upper section's photograph
 uniform vec4 uHeroBox;   // where it's drawn (cover), canvas px: x, y, width, height
@@ -47,33 +48,50 @@ void main() {
   if (uProgress <= 0.0) { outColor = vec4(0.0); return; } // before the page moves: the plain edge
   vec2 px = vPx;
   float h = (uEdge - px.y) / uEdge; // up from the edge, 0 to 1
-  float rise = smoothstep(0.0, 0.85, uProgress); // faint haze at first, full height most of the way up
+  // flipped: one fixed shape, already formed, that only scrolls with its section (P, T: the shape's own
+  // progress and travel); otherwise it forms and curls as the seam travels
+  float P = uUp > 0.5 ? 0.5 : uProgress, T = uUp > 0.5 ? 450.0 : uTravel;
+  float rise = smoothstep(0.0, 0.85, P); // faint haze at first, full height most of the way up
 
   // three layers of fog, each a noise field folded into itself so it curls, rising as the seam travels;
   // nearer layers larger and faster, each reaching higher as the mist rises, thickest at the edge
   float clear = 1.0;
   for (int i = 0; i < 3; i++) {
     float layer = float(i), size = 260.0 - layer * 70.0;
-    vec2 q = (px + vec2(0.15, 0.6) * uTravel * (1.0 - layer * 0.3)) / size + layer * 13.1;
+    vec2 q = (px + vec2(0.15, 0.6) * T * (1.0 - layer * 0.3)) / size + layer * 13.1;
     vec2 fold = vec2(fbm(q), fbm(q + vec2(5.2, 1.3)));
     float wisp = fbm(q + 1.6 * fold);
     float reach = rise * 1.4 - 0.25 - h * (1.1 + layer * 0.35);
     clear *= 1.0 - smoothstep(0.0, 0.45, wisp + reach - 0.3) * (1.0 - layer * 0.25);
   }
-  float wisps = (1.0 - clear) * smoothstep(1.0, 0.7, h) * smoothstep(0.0, 0.04, uProgress);
+  float wisps = (1.0 - clear) * smoothstep(1.0, 0.7, h) * smoothstep(0.0, 0.04, P), w0 = wisps;
   // wisps only: thinning out toward the edge (the section's own edge blends there)
   if (uBank < 0.5) wisps *= smoothstep(0.0, 0.3, h);
 
   // a bank of fog along the edge, solid where it meets the lower section, its height wandering
-  float bank = (20.0 + 70.0 * fbm(vec2(px.x / 180.0 + uTravel / 900.0, 2.0))) * sqrt(rise);
-  float ground = (1.0 - smoothstep(0.0, max(bank, 0.001), uEdge - px.y)) * uBank; // bank: false = wisps only
+  float bank = (20.0 + 70.0 * fbm(vec2(px.x / 180.0 + T / 900.0, 2.0))) * sqrt(rise);
+  float dist = uEdge - px.y;
+  if (uUp > 0.5) { // flipped: a taller bank whose edge breaks into billows, not a straight fade
+    bank = (30.0 + 90.0 * fbm(vec2(px.x / 260.0 + T / 900.0, 2.0))) * sqrt(rise);
+    // billows at two sizes, pushing the edge up to ~250px either way, so it never reads as a line
+    dist += ((fbm(px / 220.0 + vec2(0.0, T / 600.0)) - 0.5) * 2.0 * 0.65
+           + (fbm(px / 70.0 + vec2(3.1, T / 300.0)) - 0.5) * 2.0 * 0.35) * 260.0 * sqrt(rise);
+  }
+  float ground = (1.0 - smoothstep(0.0, max(bank, 0.001), dist)) * uBank; // bank: false = wisps only
   float a = 1.0 - (1.0 - wisps) * (1.0 - ground);
   // below the edge: solid at the boundary, thinning down into the lower section along a wandering line, so a
   // section that isn't a flat colour (the video) still meets the fog without a line
   if (px.y >= uEdge && uBank < 0.5) a = 0.0; // wisps only: nothing at or under the edge
   else if (px.y >= uEdge) {
-    float depth = uBelow * (0.55 + 0.45 * fbm(vec2(px.x / 220.0 + uTravel / 1200.0, 5.0)));
+    float depth = uBelow * (0.55 + 0.45 * fbm(vec2(px.x / 220.0 + T / 1200.0, 5.0)));
     a = 1.0 - smoothstep(0.0, max(depth, 2.0), px.y - uEdge);
+  }
+  // flipped: the smoke starts up inside the upper section's dissolving edge, along a billowy line (never a straight
+  // one), and thins away again over the second half, as the upper section clears and the lower one is revealed
+  if (uUp > 0.5) {
+    float start = h + (fbm(px / 150.0 + vec2(T / 700.0, 0.0)) - 0.5) * 0.35;
+    a = (1.0 - (1.0 - w0) * (1.0 - ground)) * smoothstep(-0.4, 0.05, start) * mix(1.0, 1.0 - smoothstep(0.45, 0.8, uProgress), uFade);
+    a *= smoothstep(0.0, 0.25, uProgress); // fades in as the section starts lifting, never pops on
   }
   outColor = vec4(uPaper * a, a); // premultiplied
 }`;
@@ -138,7 +156,14 @@ const SPOT_COLOUR = "rgb(219, 180, 125)";
 // section's photograph and the element it covers (object-fit: cover)
 // bank (mist): false draws only the rising wisps, no solid fog along the edge, for an overlay on a section whose
 // own edge already blends (the ?sky rooftop's cloud edge)
-export function initSeam(el, { type = "mist", paper, above, below = () => 2, photo, bank = true }) {
+// up (mist): flipped top to bottom: the wisps hang `above` px DOWN from the edge into the lower section and start
+// `below` px up, over the upper one's dissolving edge (which must dissolve on its own: no solid fade here); for an upper section lifting away (the ?sky sky's foot
+// over after work), the fog trailing behind its rising edge
+// progress (optional): () => 0..1, drives the seam instead of its own climb up the screen
+// fade (up): false keeps the smoke at full strength instead of thinning it away over the second half
+// reveal (mist): () => 0..1; el is then a box the canvas fills, covered in paper whose edge rises from its bottom
+// past its top (0 covered .. 1 clear), the fog bank trailing behind it (pass above: () => 0, below: el's height)
+export function initSeam(el, { type = "mist", paper, above, below = () => 2, photo, bank = true, up: flip = false, progress: drive, fade = true, reveal }) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; // plain edge, as in the original
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
@@ -159,6 +184,10 @@ export function initSeam(el, { type = "mist", paper, above, below = () => 2, pho
   gl.useProgram(prog);
   const u = (n) => gl.getUniformLocation(prog, n);
   gl.uniform1f(u("uBank"), bank ? 1 : 0);
+  gl.uniform1f(u("uUp"), flip ? 1 : 0);
+  gl.uniform1f(u("uFlip"), flip || reveal ? 1 : 0);
+  gl.uniform1f(u("uFade"), fade ? 1 : 0);
+  if (flip) el.classList.add("up");
   // paper: [r, g, b] 0..1, or a function returning one, read every frame (a section whose colour switches)
   const paperOf = typeof paper === "function" ? paper : () => paper;
   let paperKey = "";
@@ -244,12 +273,12 @@ export function initSeam(el, { type = "mist", paper, above, below = () => 2, pho
     up = Math.round(above()); down = Math.max(2, Math.round(below()));
     el.style.setProperty("--above", `${up}px`);
     el.style.setProperty("--below", `${down}px`);
-    const dpr = Math.min(2, devicePixelRatio || 1); // full res, so the solid base doesn't blur over the edge
+    const dpr = reveal ? 1 : Math.min(2, devicePixelRatio || 1); // full res, so the solid base doesn't blur over the edge (reveal: a whole box of soft fog, 1x is plenty)
     canvas.width = Math.round(el.clientWidth * dpr);
     canvas.height = Math.round((up + down) * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(u("uSize"), el.clientWidth, up + down);
-    gl.uniform1f(u("uBelow"), down);
+    gl.uniform1f(u("uBelow"), reveal ? 1e5 : down); // reveal: solid all the way past the edge
     gl.uniform1f(u("uEdge"), up);
     if (img) { gl.uniform4fv(u("uHeroBox"), photoBox()); place(); }
     last = NaN;
@@ -260,8 +289,23 @@ export function initSeam(el, { type = "mist", paper, above, below = () => 2, pho
   const tick = () => {
     requestAnimationFrame(tick);
     const edge = el.getBoundingClientRect().top; // the boundary, in the viewport
-    if (edge - up > innerHeight || edge + down < 0) return; // none of the seam on screen
-    const travel = innerHeight - edge;
+    if (edge - (flip ? down : up) > innerHeight || edge + (flip ? up : down) < 0) return; // none of the seam on screen
+    if (reveal) {
+      const m = Math.min(1, Math.max(0, reveal()));
+      const p = paperOf(), key = p.join();
+      if (key !== paperKey) { paperKey = key; gl.uniform3fv(u("uPaper"), p); last = NaN; }
+      if (m === last) return;
+      last = m;
+      const e = m * m * (3 - 2 * m) * (down + 260); // the edge, px up from the box's bottom, till the bank is past its top
+      gl.uniform1f(u("uEdge"), e);
+      gl.uniform1f(u("uTravel"), e);
+      gl.uniform1f(u("uProgress"), 1 - Math.pow(m, 1.6)); // the fog rises full at once, thinning away as it clears
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return;
+    }
+    const travel = drive ? drive() * innerHeight : innerHeight - edge;
     const p = paperOf(), key = p.join();
     if (key !== paperKey) { paperKey = key; gl.uniform3fv(u("uPaper"), p); last = NaN; } // its colour changed: redraw
     if (travel === last) return; // only moves while the page does

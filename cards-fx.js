@@ -76,9 +76,10 @@ export function initCardsFx(figures, hover = figures) {
   const canvas = document.createElement("canvas");
   canvas.className = "card-glass";
   canvas.setAttribute("aria-hidden", "true");
-  const gl = reduceMotion ? null : canvas.getContext("webgl2", { antialias: false });
+  hover = [...hover];
+  const gl = reduceMotion || !hover.length ? null : canvas.getContext("webgl2", { antialias: false }); // none to hover: no context
   let render = () => {};
-  if (gl) render = glass(gl, canvas, [...hover]);
+  if (gl) render = glass(gl, canvas, hover);
 
   const loop = () => { requestAnimationFrame(loop); if (!reduceMotion) parallax(); render(); };
   requestAnimationFrame(loop);
@@ -131,7 +132,6 @@ function glass(gl, canvas, figures) {
   };
 
   const enter = (f) => {
-    if (f.closest('[data-view="window"]')) return; // the rooftop cards' 3D window view has its own depth: no glass
     if (fig !== f) {
       fig = f; img = f.querySelector("img"); p = 0;
       const r = f.getBoundingClientRect(); w = r.width; h = r.height;
